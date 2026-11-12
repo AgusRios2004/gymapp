@@ -1,6 +1,6 @@
 # Tareas — spec 0006: espacios y choques de clases
 
-> Spec: [`0006-espacios-y-choques-de-clases.md`](./0006-espacios-y-choques-de-clases.md) · Estado de la spec: `propuesta`
+> Spec: [`0006-espacios-y-choques-de-clases.md`](./0006-espacios-y-choques-de-clases.md) · Estado de la spec: `aprobada`
 > Tamaños **relativos** entre sí (chica / media / grande). No hay base histórica para estimar en horas una feature nueva de BE + FE; como referencia, la spec 0003 (tamaño parecido a T2 + T5 juntas) salió en una tarde.
 
 | # | Tarea | Archivos | Depende de | AC | Tamaño |
