@@ -188,7 +188,7 @@ class RoutineErrorMessagesTest {
         client.setRoutines(new ArrayList<>(List.of(routine)));
         clientRepository.save(client);
 
-        // El status no se afirma: hoy es 404 y debería ser 409 (BUG-27, fuera de alcance).
+        // El status (409) lo afirma la spec 0016 en BusinessRulesConflictStatusTest (BUG-27).
         mockMvc.perform(comoAdmin(delete("/api/routines/{id}", routineId)))
                 .andExpect(jsonPath("$.succes").value(false))
                 .andExpect(jsonPath("$.message")

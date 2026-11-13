@@ -5,6 +5,7 @@ import com.aplicacionGym.gymapp.dto.request.RoutineDayRequestDTO;
 import com.aplicacionGym.gymapp.dto.request.RoutineRequestDTO;
 import com.aplicacionGym.gymapp.dto.response.RoutineResponseDTO;
 import com.aplicacionGym.gymapp.entity.*;
+import com.aplicacionGym.gymapp.exception.BusinessRuleException;
 import com.aplicacionGym.gymapp.exception.ResourceNotFoundException;
 import com.aplicacionGym.gymapp.mapper.RoutineMapper;
 import com.aplicacionGym.gymapp.repository.*;
@@ -85,7 +86,7 @@ public class RoutineService {
                 .orElseThrow(() -> new ResourceNotFoundException("Rutina no encontrada con id: " + id));
 
         if (clientRepository.existsClientWithRoutine(id)) {
-            throw new ResourceNotFoundException("No se puede eliminar la rutina porque está asignada a uno o más alumnos.");
+            throw new BusinessRuleException("No se puede eliminar la rutina porque está asignada a uno o más alumnos.");
         }
 
         routineRepository.delete(routine);

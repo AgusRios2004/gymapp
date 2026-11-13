@@ -1,6 +1,7 @@
 package com.aplicacionGym.gymapp.service;
 
 import com.aplicacionGym.gymapp.entity.MonthlyType;
+import com.aplicacionGym.gymapp.exception.BusinessRuleException;
 import com.aplicacionGym.gymapp.exception.ResourceNotFoundException;
 import com.aplicacionGym.gymapp.repository.MonthlyTypeRepository;
 import com.aplicacionGym.gymapp.repository.PaymentRepository;
@@ -44,7 +45,7 @@ public class MonthlyTypeService {
         monthlyTypeRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Tipo de plan mensual no encontrado con id: " + id));
         if (paymentRepository.existsByMonthlyTypeId(id)) {
-            throw new ResourceNotFoundException("No se puede eliminar el tipo de plan porque tiene pagos registrados.");
+            throw new BusinessRuleException("No se puede eliminar el tipo de plan porque tiene pagos registrados.");
         }
         monthlyTypeRepository.deleteById(id);
     }
