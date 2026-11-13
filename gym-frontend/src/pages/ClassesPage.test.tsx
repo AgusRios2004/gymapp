@@ -3,18 +3,22 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import ClassesPage from './ClassesPage';
-import { getClasses, createClass, getStudentsByClass } from '../services/classService';
+import { getClasses, createClass, updateClass, getStudentsByClass } from '../services/classService';
+import { getSpaces } from '../services/spaceService';
+import { toast } from 'react-toastify';
 import { getProfessors } from '../services/professorService';
 import { getRoutines } from '../services/routineService';
 import { getAllClientsList } from '../services/clientService';
 import { getAssistanceByDate, registerAssistance } from '../services/assistanceService';
-import type { Client, GroupClass, Professor } from '../types';
+import type { Client, GroupClass, GymSpace, Professor } from '../types';
 
 vi.mock('../services/classService');
 vi.mock('../services/professorService');
 vi.mock('../services/routineService');
 vi.mock('../services/clientService');
 vi.mock('../services/assistanceService');
+vi.mock('../services/spaceService');
+vi.mock('react-toastify', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() } }));
 
 const PROFESSOR: Professor = {
   id: 9,
@@ -53,6 +57,10 @@ const CLASS_MONDAY_FRIDAY = {
   capacity: 15,
 };
 
+const SPACE_ACTIVE: GymSpace = { id: 1, name: 'Sala 1', active: true };
+const SPACE_OTHER: GymSpace = { id: 3, name: 'Exterior', active: true };
+const SPACE_INACTIVE: GymSpace = { id: 2, name: 'Depósito', active: false };
+
 function renderClassesPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
@@ -60,6 +68,12 @@ function renderClassesPage() {
       <ClassesPage />
     </QueryClientProvider>,
   );
+}
+
+// Elige un espacio en el SearchableSelect "Espacio" del diálogo.
+async function pickSpace(user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement, name: string) {
+  await user.click(await within(dialog).findByRole('combobox', { name: 'Espacio' }));
+  await user.click(within(dialog).getByRole('option', { name }));
 }
 
 function getDayColumn(dayLabel: string) {
@@ -80,6 +94,11 @@ beforeEach(() => {
   vi.mocked(getRoutines).mockResolvedValue([]);
   vi.mocked(getAllClientsList).mockResolvedValue([]);
   vi.mocked(getAssistanceByDate).mockResolvedValue([]);
+  vi.mocked(getSpaces).mockResolvedValue([SPACE_ACTIVE, SPACE_INACTIVE, SPACE_OTHER]);
+  vi.mocked(createClass).mockReset();
+  vi.mocked(updateClass).mockReset();
+  vi.mocked(toast.error).mockClear();
+  vi.mocked(toast.warning).mockClear();
 });
 
 // AC-0003-09: una clase con daysOfWeek: ["MONDAY","WEDNESDAY"] aparece en las columnas Lunes y
@@ -131,6 +150,7 @@ describe('ClassesPage - formulario de nueva clase con varios días (AC-0003-10)'
     const professorCombobox = await within(dialog).findByRole('combobox', { name: 'Profesor' });
     await user.click(professorCombobox);
     await user.click(within(dialog).getByRole('option', { name: `${PROFESSOR.name} ${PROFESSOR.lastName}` }));
+    await pickSpace(user, dialog, 'Sala 1');
   }
 
   it('sin ningún día elegido no llama a createClass', async () => {
@@ -247,5 +267,142 @@ describe('ClassesPage - estado de error al cargar las clases (spec 0011)', () =>
 
     expect(await screen.findAllByText('Sin clases programadas')).toHaveLength(6);
     expect(screen.queryByText('No pudimos cargar las clases')).not.toBeInTheDocument();
+  });
+});
+
+// Spec 0006: el espacio es obligatorio en los dos formularios (alta y edición), que están duplicados.
+describe('ClassesPage - espacio en el formulario de clases (spec 0006)', () => {
+  const SPINNING_WITH_SPACE = { ...CLASS_MONDAY_FRIDAY, space: SPACE_ACTIVE };
+
+  async function openCreateForm(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(screen.getByRole('button', { name: /Nueva Clase/i }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByRole('textbox'), 'Funcional');
+    await user.click(await within(dialog).findByRole('combobox', { name: 'Profesor' }));
+    await user.click(within(dialog).getByRole('option', { name: `${PROFESSOR.name} ${PROFESSOR.lastName}` }));
+    await user.click(within(dialog).getByRole('checkbox', { name: /Lunes/i }));
+    return dialog;
+  }
+
+  async function openEditForm(user: ReturnType<typeof userEvent.setup>, c: unknown) {
+    vi.mocked(getClasses).mockResolvedValue([c] as unknown as GroupClass[]);
+    renderClassesPage();
+    const card = await waitFor(() => getClassCard((c as GroupClass).className, 'Viernes'));
+    await user.click(within(card).getAllByRole('button')[0]);
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Editar Clase')).toBeInTheDocument();
+    return dialog;
+  }
+
+  it('AC-0006-19: en nueva clase el selector ofrece solo los espacios activos y guardar manda el spaceId elegido', async () => {
+    vi.mocked(getClasses).mockResolvedValue([]);
+    const user = userEvent.setup();
+    renderClassesPage();
+    const dialog = await openCreateForm(user);
+
+    await user.click(await within(dialog).findByRole('combobox', { name: 'Espacio' }));
+    expect(within(dialog).getByRole('option', { name: 'Sala 1' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('option', { name: 'Exterior' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('option', { name: 'Depósito' })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('option', { name: 'Exterior' }));
+    await user.click(within(dialog).getByRole('button', { name: /Crear Clase/i }));
+
+    expect(createClass).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(createClass).mock.calls[0][0]).toMatchObject({ spaceId: String(SPACE_OTHER.id) });
+  });
+
+  it('AC-0006-19: en nueva clase, sin espacio elegido no se llama a createClass y se avisa', async () => {
+    vi.mocked(getClasses).mockResolvedValue([]);
+    const user = userEvent.setup();
+    renderClassesPage();
+    const dialog = await openCreateForm(user);
+
+    await user.click(within(dialog).getByRole('button', { name: /Crear Clase/i }));
+
+    expect(createClass).not.toHaveBeenCalled();
+    expect(toast.warning).toHaveBeenCalledWith(expect.stringMatching(/espacio/i));
+  });
+
+  it('AC-0006-19: en edición el selector ofrece solo los espacios activos y guardar manda el spaceId elegido', async () => {
+    vi.mocked(updateClass).mockResolvedValue(SPINNING_WITH_SPACE as unknown as GroupClass);
+    const user = userEvent.setup();
+    const dialog = await openEditForm(user, SPINNING_WITH_SPACE);
+
+    await user.click(within(dialog).getByRole('combobox', { name: 'Espacio' }));
+    expect(within(dialog).queryByRole('option', { name: 'Depósito' })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('option', { name: 'Exterior' }));
+    await user.click(within(dialog).getByRole('button', { name: /Guardar Cambios/i }));
+
+    expect(updateClass).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(updateClass).mock.calls[0][0]).toBe(2);
+    expect(vi.mocked(updateClass).mock.calls[0][1]).toMatchObject({ spaceId: String(SPACE_OTHER.id) });
+  });
+
+  it('AC-0006-19: en edición, una clase vieja sin espacio no se puede guardar hasta elegir uno', async () => {
+    const user = userEvent.setup();
+    const dialog = await openEditForm(user, { ...CLASS_MONDAY_FRIDAY, space: null });
+
+    await user.click(within(dialog).getByRole('button', { name: /Guardar Cambios/i }));
+
+    expect(updateClass).not.toHaveBeenCalled();
+    expect(toast.warning).toHaveBeenCalledWith(expect.stringMatching(/espacio/i));
+  });
+
+  it('AC-0006-20: al editar una clase cuyo espacio está inactivo, el selector lo muestra seleccionado', async () => {
+    const user = userEvent.setup();
+    const dialog = await openEditForm(user, { ...CLASS_MONDAY_FRIDAY, space: SPACE_INACTIVE });
+
+    expect(within(dialog).getByRole('combobox', { name: 'Espacio' })).toHaveValue('Depósito');
+  });
+
+  it('AC-0006-20: guardar sin tocar el espacio inactivo manda ese mismo spaceId', async () => {
+    vi.mocked(updateClass).mockResolvedValue(CLASS_MONDAY_FRIDAY as unknown as GroupClass);
+    const user = userEvent.setup();
+    const dialog = await openEditForm(user, { ...CLASS_MONDAY_FRIDAY, space: SPACE_INACTIVE });
+
+    await user.click(within(dialog).getByRole('button', { name: /Guardar Cambios/i }));
+
+    expect(vi.mocked(updateClass).mock.calls[0][1]).toMatchObject({ spaceId: String(SPACE_INACTIVE.id) });
+  });
+
+  it('AC-0006-21: si createClass rechaza con un 409, se muestra su message en un toast y el modal sigue abierto con lo cargado', async () => {
+    const message = 'El espacio Sala 1 ya está ocupado el lunes de 10:00 a 11:00 por la clase Crossfit.';
+    vi.mocked(getClasses).mockResolvedValue([]);
+    vi.mocked(createClass).mockRejectedValue({ response: { status: 409, data: { message } } });
+    const user = userEvent.setup();
+    renderClassesPage();
+    const dialog = await openCreateForm(user);
+    await pickSpace(user, dialog, 'Sala 1');
+
+    await user.click(within(dialog).getByRole('button', { name: /Crear Clase/i }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining(message)));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(within(screen.getByRole('dialog')).getByRole('textbox')).toHaveValue('Funcional');
+    expect(within(screen.getByRole('dialog')).getByRole('combobox', { name: 'Espacio' })).toHaveValue('Sala 1');
+  });
+
+  it('AC-0006-21: lo mismo al editar: el 409 de updateClass se muestra en un toast y el modal sigue abierto', async () => {
+    const message = 'El profesor Hugo Ibarra ya da la clase Crossfit el lunes de 10:00 a 11:00.';
+    vi.mocked(updateClass).mockRejectedValue({ response: { status: 409, data: { message } } });
+    const user = userEvent.setup();
+    const dialog = await openEditForm(user, SPINNING_WITH_SPACE);
+
+    await user.click(within(dialog).getByRole('button', { name: /Guardar Cambios/i }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining(message)));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('AC-0006-22: la card muestra el nombre del espacio, o "Sin espacio" si la clase no tiene', async () => {
+    vi.mocked(getClasses).mockResolvedValue([
+      { ...CLASS_MONDAY_WEDNESDAY, space: SPACE_ACTIVE },
+      { ...CLASS_MONDAY_FRIDAY, space: null },
+    ] as unknown as GroupClass[]);
+    renderClassesPage();
+
+    await waitFor(() => expect(within(getDayColumn('Lunes')).getByText('Funcional')).toBeInTheDocument());
+    expect(within(getClassCard('Funcional', 'Lunes')).getByText('Sala 1')).toBeInTheDocument();
+    expect(within(getClassCard('Spinning', 'Viernes')).getByText('Sin espacio')).toBeInTheDocument();
   });
 });
