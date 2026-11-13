@@ -4,6 +4,7 @@ import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import Button from '../ui/Button';
+import ConfirmModal from '../ui/ConfirmModal';
 import { Input } from '../ui/Input';
 import { ClientSchema } from '../../types/schema.type';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
@@ -66,11 +67,8 @@ const ClientModal: React.FC<ClientModalProps> = ({
   };
 
   // Manejador para confirmar antes de cerrar
-  const handleCloseAttempt = useCallback(() => {
-    if (window.confirm('¿Estás seguro de que quieres cerrar? Se perderán los datos no guardados.')) {
-      onClose();
-    }
-  }, [onClose]);
+  const [isConfirmingClose, setIsConfirmingClose] = useState(false);
+  const handleCloseAttempt = useCallback(() => setIsConfirmingClose(true), []);
 
   // Lógica de cierre con la tecla ESC
   useEscapeKey(isOpen, handleCloseAttempt);
@@ -78,7 +76,8 @@ const ClientModal: React.FC<ClientModalProps> = ({
   if (!isOpen) return null;
 
   return ReactDOM.createPortal(
-    // Overlay: Fondo negro semitransparente
+    <>
+    {/* Overlay: Fondo negro semitransparente */}
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-gray-900/60 backdrop-blur-sm transition-all duration-300"
       onClick={handleCloseAttempt} // Clic fuera pregunta si cerrar
@@ -199,7 +198,20 @@ const ClientModal: React.FC<ClientModalProps> = ({
         </div>
         </form>
       </div>
-    </div>,
+    </div>
+    {/* Fuera del overlay clickeable: los eventos de React suben por el árbol y cancelar volvería a preguntar. */}
+    <ConfirmModal
+      isOpen={isConfirmingClose}
+      onClose={() => setIsConfirmingClose(false)}
+      onConfirm={() => {
+        setIsConfirmingClose(false);
+        onClose();
+      }}
+      title="¿Cerrar sin guardar?"
+      description="Se perderán los datos no guardados."
+      variant="warning"
+    />
+    </>,
     document.body
   );
 };

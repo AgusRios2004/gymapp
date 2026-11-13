@@ -13,6 +13,7 @@ import CreateExerciseModal from '../exercises/CreateExerciseModal';
 import type { Routine } from '../../types/index';
 import type { z } from 'zod';
 import Button from '../ui/Button';
+import ConfirmModal from '../ui/ConfirmModal';
 import { Input } from '../ui/Input';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { SearchableSelect } from '../ui/SearchableSelect';
@@ -64,6 +65,7 @@ const EditRoutineModal: React.FC<EditRoutineModalProps> = ({ isOpen, onClose, ro
     },
   });
 
+  const [isConfirmingDelete, setIsConfirmingDelete] = React.useState(false);
   const [exerciseModalTarget, setExerciseModalTarget] = React.useState<{ nestIndex: number, k: number } | null>(null);
 
   const createExerciseMutation = useMutation({
@@ -187,9 +189,8 @@ useEffect(() => {
 
   const handleDelete = () => {
     if (!routine?.id) return;
-    if (window.confirm('¿Estás seguro de que deseas eliminar esta rutina permanentemente?')) {
-      deleteMutation.mutate(routine.id);
-    }
+    setIsConfirmingDelete(false);
+    deleteMutation.mutate(routine.id);
   };
 
   useEscapeKey(isOpen, onClose);
@@ -302,7 +303,7 @@ useEffect(() => {
               {routine?.id && (
                 <button
                   type="button"
-                  onClick={handleDelete}
+                  onClick={() => setIsConfirmingDelete(true)}
                   disabled={deleteMutation.isPending}
                   className="min-h-11 text-red-500 hover:text-red-700 text-sm font-medium flex items-center gap-2 px-2 rounded hover:bg-red-50 transition-colors"
                 >
@@ -326,6 +327,14 @@ useEffect(() => {
         onClose={() => setExerciseModalTarget(null)} 
         onSave={(data) => createExerciseMutation.mutate(data)}
         isLoading={createExerciseMutation.isPending}
+      />
+      <ConfirmModal
+        isOpen={isConfirmingDelete}
+        onClose={() => setIsConfirmingDelete(false)}
+        onConfirm={handleDelete}
+        title="¿Eliminar esta rutina?"
+        description="Se elimina de forma permanente."
+        variant="danger"
       />
     </div>,
     document.body

@@ -1,9 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import EditRoutineModal from './EditRoutineModal';
-import { getRoutineById, updateRoutine } from '../../services/routineService';
+import { getRoutineById, updateRoutine, deleteRoutine } from '../../services/routineService';
 import { getExercises, type Exercise } from '../../services/exerciseService';
 import type { Routine } from '../../types';
 
@@ -80,5 +80,35 @@ describe('EditRoutineModal - selector de ejercicio con buscador (spec 0017)', ()
 
     expect(await screen.findByText(/Debes seleccionar un ejercicio/)).toBeInTheDocument();
     expect(updateRoutine).not.toHaveBeenCalled();
+  });
+});
+
+describe('EditRoutineModal - eliminar con ConfirmModal (spec 0017)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getExercises).mockResolvedValue(EXERCISES);
+    vi.mocked(getRoutineById).mockResolvedValue(ROUTINE);
+    vi.mocked(deleteRoutine).mockResolvedValue(undefined);
+  });
+
+  it('AC-0017-13: "Eliminar Rutina" abre un diálogo; cancelar no borra y confirmar llama a deleteRoutine con el id', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm');
+    const user = userEvent.setup();
+    renderModal();
+
+    await user.click(await screen.findByRole('button', { name: /Eliminar Rutina/ }));
+    let dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('¿Eliminar esta rutina?')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    expect(deleteRoutine).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: /Eliminar Rutina/ }));
+    dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar' }));
+
+    await vi.waitFor(() => expect(deleteRoutine).toHaveBeenCalled());
+    expect(vi.mocked(deleteRoutine).mock.calls[0][0]).toBe(5);
+    expect(confirmSpy).not.toHaveBeenCalled();
   });
 });
