@@ -5,8 +5,10 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import DashboardPage from './DashboardPage';
 import { getDashboardStats } from '../services/dashboardService';
+import { toast } from 'react-toastify';
 
 vi.mock('../services/dashboardService');
+vi.mock('react-toastify', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 // Spec 0008: el nombre del PDF de cierre tomaba la fecha UTC; a las 22:40 decía el día siguiente.
 describe('DashboardPage - nombre del PDF de cierre en hora local (spec 0008)', () => {
@@ -80,5 +82,57 @@ describe('DashboardPage - montos en formato argentino (spec 0009)', () => {
     expect(revenueCard).toHaveTextContent('$150.000');
     const averageBox = screen.getByText('Promedio Ingresos/Cliente').parentElement!;
     expect(averageBox).toHaveTextContent('$18.750');
+  });
+});
+
+// Spec 0016 (DES-16): el reporte avisa con un toast, no con alert().
+describe('DashboardPage - fallos del reporte sin alert() (spec 0016)', () => {
+  beforeEach(() => {
+    vi.mocked(getDashboardStats).mockResolvedValue({
+      totalClients: 10,
+      activeClients: 8,
+      totalProfessors: 2,
+      totalRoutines: 3,
+      monthlyRevenue: 150000,
+      lowStockCount: 0,
+      debtorsCount: 1,
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    vi.mocked(toast.error).mockClear();
+  });
+
+  async function pedirReporte() {
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
+    const user = userEvent.setup();
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <DashboardPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await user.click(await screen.findByRole('button', { name: /Reportes PDF/ }));
+    return alertSpy;
+  }
+
+  it('AC-0016-15: si el reporte responde con error, avisa con un toast y no llama a alert', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }));
+    const alertSpy = await pedirReporte();
+
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+    expect(alertSpy).not.toHaveBeenCalled();
+  });
+
+  it('AC-0016-15: si el fetch falla, avisa con un toast y no llama a alert', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    const alertSpy = await pedirReporte();
+
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+    expect(alertSpy).not.toHaveBeenCalled();
   });
 });

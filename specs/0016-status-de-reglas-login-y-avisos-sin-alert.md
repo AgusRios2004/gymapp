@@ -1,7 +1,7 @@
 ---
 id: 0016
 titulo: Status de las reglas de negocio, login con 401 y avisos sin alert() nativo
-estado: aprobada          # draft | propuesta | aprobada | implementada | archivada
+estado: implementada      # draft | propuesta | aprobada | implementada | archivada
 autor_humano: Agustín
 fecha: 12/11/2026
 adrs_relacionados: [ADR-0005]
