@@ -28,6 +28,7 @@ import type { ApiResponse } from '../types/api.types';
 import type { Product, Client, ProductDetailRequest, Payment, Professor } from '../types';
 import { formatDate, todayLocalISO } from '../utils/date';
 import { formatMoney } from '../utils/money';
+import { isLowStock } from '../constants/stock';
 
 export default function ProductsPage() {
   const { user } = useAuth();
@@ -263,8 +264,8 @@ export default function ProductsPage() {
                     <td className="px-6 py-4 text-gray-600 font-medium">{formatMoney(p.price)}</td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-2">
-                        <span className={`font-bold ${p.stock <= 5 ? 'text-red-500' : 'text-gray-900'}`}>{p.stock}</span>
-                        {p.stock <= 5 && <TrendingDown size={14} className="text-red-500" />}
+                        <span className={`font-bold ${isLowStock(p.stock) ? 'text-red-500' : 'text-gray-900'}`}>{p.stock}</span>
+                        {isLowStock(p.stock) && <TrendingDown size={14} className="text-red-500" role="img" aria-label="Stock bajo" />}
                       </div>
                     </td>
                     <td className="px-6 py-4">

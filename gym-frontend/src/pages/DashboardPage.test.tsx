@@ -136,3 +136,27 @@ describe('DashboardPage - fallos del reporte sin alert() (spec 0016)', () => {
     expect(alertSpy).not.toHaveBeenCalled();
   });
 });
+
+// Spec 0017 (BUG-23): el KPI dice la regla del umbral.
+describe('DashboardPage - KPI de stock bajo (spec 0017)', () => {
+  it('AC-0017-03: la tarjeta "Stock Bajo" describe "Productos con 5 unidades o menos"', async () => {
+    vi.mocked(getDashboardStats).mockResolvedValue({
+      totalClients: 10,
+      activeClients: 8,
+      totalProfessors: 2,
+      totalRoutines: 3,
+      monthlyRevenue: 150000,
+      lowStockCount: 2,
+      debtorsCount: 1,
+    });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter>
+          <DashboardPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('Productos con 5 unidades o menos')).toBeInTheDocument();
+  });
+});

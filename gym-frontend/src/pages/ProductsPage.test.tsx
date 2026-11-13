@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
@@ -257,5 +257,22 @@ describe('ProductsPage - montos en formato argentino (spec 0009)', () => {
 
     const row = (await screen.findByText('Marina Suarez')).closest('tr')!;
     expect(row).toHaveTextContent('$25.000');
+  });
+});
+
+// Spec 0017 (BUG-23): el Inventario marca el stock bajo con 5 unidades o menos.
+describe('ProductsPage - stock bajo en el inventario (spec 0017)', () => {
+  it('AC-0017-02: la fila con stock 5 tiene el ícono "Stock bajo" y la de stock 6 no', async () => {
+    mockUser({ id: 5, role: 'PROFESSOR' });
+    vi.mocked(getProducts).mockResolvedValue([
+      { id: 1, productName: 'Proteina', price: 15000, stock: 5 },
+      { id: 2, productName: 'Creatina', price: 25000, stock: 6 },
+    ]);
+    renderProductsPage();
+
+    const lowRow = (await screen.findByText('Proteina')).closest('tr')!;
+    const okRow = (await screen.findByText('Creatina')).closest('tr')!;
+    expect(within(lowRow).getByRole('img', { name: 'Stock bajo' })).toBeInTheDocument();
+    expect(within(okRow).queryByRole('img', { name: 'Stock bajo' })).not.toBeInTheDocument();
   });
 });

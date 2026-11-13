@@ -5,6 +5,7 @@ import { Users, UserCheck, Dumbbell, TrendingUp, DollarSign, Tag, AlertCircle, G
 import { getDashboardStats } from '../services/dashboardService';
 import type { DashboardStats } from '../types/index';
 import { todayLocalISO } from '../utils/date';
+import { LOW_STOCK_THRESHOLD } from '../constants/stock';
 import { formatMoney } from '../utils/money';
 
 interface StatCardProps {
@@ -127,7 +128,7 @@ export default function DashboardPage() {
           value={stats.lowStockCount}
           icon={<PackageX size={24} />}
           color="bg-amber-600"
-          description="Productos con stock crítico"
+          description={`Productos con ${LOW_STOCK_THRESHOLD} unidades o menos`}
         />
       </div>
 
