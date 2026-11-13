@@ -49,4 +49,12 @@ public class GroupClass {
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "routine_id", nullable = true)
     private Routine routine;
+
+    /**
+     * Espacio donde se dicta (spec 0006). Nullable: las clases anteriores a esa spec quedan "Sin
+     * espacio" hasta que alguien las edite. EAGER porque el mapper lo lee fuera de la transacción.
+     */
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "space_id", nullable = true)
+    private GymSpace space;
 }

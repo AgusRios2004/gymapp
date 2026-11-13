@@ -1,8 +1,11 @@
 package com.aplicacionGym.gymapp.service;
 
 import com.aplicacionGym.gymapp.entity.GroupClass;
+import com.aplicacionGym.gymapp.entity.GymSpace;
+import com.aplicacionGym.gymapp.exception.BusinessRuleException;
 import com.aplicacionGym.gymapp.exception.ResourceNotFoundException;
 import com.aplicacionGym.gymapp.repository.GroupClassRepository;
+import com.aplicacionGym.gymapp.repository.GymSpaceRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -13,11 +16,13 @@ import com.aplicacionGym.gymapp.repository.PaymentRepository;
 import com.aplicacionGym.gymapp.entity.Payment;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.Optional;
 import java.util.List;
 import java.util.Objects;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
@@ -31,6 +36,9 @@ public class GroupClassService {
 
     @Autowired
     private PaymentRepository paymentRepository;
+
+    @Autowired
+    private GymSpaceRepository gymSpaceRepository;
 
     // Reloj del negocio (spec 0010, ADR-0011): "hoy" en hora argentina, no en la zona de la JVM.
     @Autowired
@@ -77,9 +85,50 @@ public class GroupClassService {
                 .collect(Collectors.toCollection(ArrayList::new));
     }
 
+    // Spec 0006: HH:mm estricto (dos dígitos de hora), el formato que manda <input type="time">.
+    private static final Pattern HH_MM = Pattern.compile("([01]\\d|2[0-3]):[0-5]\\d");
+
+    private LocalTime parseTime(String value, String label) {
+        if (value == null || !HH_MM.matcher(value).matches()) {
+            throw new IllegalArgumentException("La hora de " + label + " tiene que tener el formato HH:mm"
+                    + (value == null || value.isBlank() ? "." : " (se recibió \"" + value + "\")."));
+        }
+        return LocalTime.parse(value);
+    }
+
+    // No hay clases que crucen la medianoche: el fin es posterior al inicio el mismo día.
+    private void validateTimes(String startTime, String endTime) {
+        LocalTime start = parseTime(startTime, "inicio");
+        LocalTime end = parseTime(endTime, "fin");
+        if (!end.isAfter(start)) {
+            throw new IllegalArgumentException("La hora de fin (" + endTime
+                    + ") tiene que ser posterior a la de inicio (" + startTime + ").");
+        }
+    }
+
+    /**
+     * Espacio obligatorio, existente y activo (spec 0006). currentSpace es el que la clase ya tenía
+     * al editarla: si es el mismo y fue dado de baja después, se puede conservar.
+     */
+    private GymSpace resolveSpace(GymSpace requested, GymSpace currentSpace) {
+        if (requested == null || requested.getId() == null) {
+            throw new IllegalArgumentException("Debés elegir un espacio para la clase.");
+        }
+        GymSpace space = gymSpaceRepository.findById(requested.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("No se encontró el espacio con id " + requested.getId()));
+        boolean keepsCurrent = currentSpace != null && space.getId().equals(currentSpace.getId());
+        if (!space.isActive() && !keepsCurrent) {
+            throw new BusinessRuleException("El espacio " + space.getName()
+                    + " está dado de baja. Elegí otro o reactivalo.");
+        }
+        return space;
+    }
+
     public GroupClass createClass(GroupClass groupClass) {
         Objects.requireNonNull(groupClass, "GroupClass cannot be null");
         groupClass.setDaysOfWeek(normalizeDaysOfWeek(groupClass.getDaysOfWeek()));
+        validateTimes(groupClass.getStartTime(), groupClass.getEndTime());
+        groupClass.setSpace(resolveSpace(groupClass.getSpace(), null));
         return groupClassRepository.save(groupClass);
     }
 
@@ -91,13 +140,18 @@ public class GroupClassService {
     public GroupClass updateClass(Long id, GroupClass updatedClass) {
         GroupClass existingClass = groupClassRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("No se encontró la clase con id " + id));
+        List<String> daysOfWeek = normalizeDaysOfWeek(updatedClass.getDaysOfWeek());
+        validateTimes(updatedClass.getStartTime(), updatedClass.getEndTime());
+        GymSpace space = resolveSpace(updatedClass.getSpace(), existingClass.getSpace());
+
         existingClass.setClassName(updatedClass.getClassName());
         existingClass.setProfessor(updatedClass.getProfessor());
-        existingClass.setDaysOfWeek(normalizeDaysOfWeek(updatedClass.getDaysOfWeek()));
+        existingClass.setDaysOfWeek(daysOfWeek);
         existingClass.setStartTime(updatedClass.getStartTime());
         existingClass.setEndTime(updatedClass.getEndTime());
         existingClass.setCapacity(updatedClass.getCapacity());
         existingClass.setRoutine(updatedClass.getRoutine());
+        existingClass.setSpace(space);
         return groupClassRepository.save(existingClass);
     }
 }

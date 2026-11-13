@@ -2,10 +2,12 @@ package com.aplicacionGym.gymapp.controller;
 
 import com.aplicacionGym.gymapp.entity.Client;
 import com.aplicacionGym.gymapp.entity.GroupClass;
+import com.aplicacionGym.gymapp.entity.GymSpace;
 import com.aplicacionGym.gymapp.entity.Professor;
 import com.aplicacionGym.gymapp.entity.Routine;
 import com.aplicacionGym.gymapp.repository.ClientRepository;
 import com.aplicacionGym.gymapp.repository.GroupClassRepository;
+import com.aplicacionGym.gymapp.repository.GymSpaceRepository;
 import com.aplicacionGym.gymapp.repository.ProfessorRepository;
 import com.aplicacionGym.gymapp.repository.RoutineRepository;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -50,6 +52,18 @@ class GroupClassResponseTest {
 
     @Autowired
     private ProfessorRepository professorRepository;
+
+    @Autowired
+    private GymSpaceRepository gymSpaceRepository;
+
+    // Spec 0006: el espacio es obligatorio al crear o editar. Uno nuevo por payload, para que las
+    // clases de un test no choquen por espacio con las de otro (la H2 se comparte).
+    private Map<String, Object> newSpaceRef() {
+        GymSpace space = new GymSpace();
+        space.setName("Espacio " + java.util.UUID.randomUUID());
+        space.setActive(true);
+        return Map.of("id", gymSpaceRepository.save(space).getId());
+    }
 
     @Autowired
     private RoutineRepository routineRepository;
@@ -115,6 +129,7 @@ class GroupClassResponseTest {
         payload.put("startTime", "08:00");
         payload.put("endTime", "09:00");
         payload.put("capacity", 12);
+        payload.put("space", newSpaceRef());
         return payload;
     }
 
