@@ -1,6 +1,6 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import ReactDOM from 'react-dom';
-import { useForm, useFieldArray, type Control, type UseFormRegister, type UseFormGetValues, type Resolver } from 'react-hook-form';
+import { useForm, useFieldArray, Controller, type Control, type UseFormRegister, type UseFormGetValues, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'react-toastify';
@@ -15,6 +15,8 @@ import type { z } from 'zod';
 import Button from '../ui/Button';
 import { Input } from '../ui/Input';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { SearchableSelect } from '../ui/SearchableSelect';
+import { exerciseGroupLabel, matchesExercise, sortByMuscleGroup } from '../../utils/exercises';
 
 type RoutineFormData = z.infer<typeof RoutineSchema>;
 
@@ -24,11 +26,14 @@ interface EditRoutineModalProps {
   routine: Routine | null;
 }
 
+// Referencia estable: un `= []` nuevo en cada render volvía a disparar el efecto que hace `reset` del formulario.
+const NO_EXERCISES: Exercise[] = [];
+
 const EditRoutineModal: React.FC<EditRoutineModalProps> = ({ isOpen, onClose, routine }) => {
   const queryClient = useQueryClient();
 
   // 1. Obtener lista de ejercicios para el selector
-  const { data: exercisesList = [] } = useQuery({
+  const { data: exercisesList = NO_EXERCISES } = useQuery({
     queryKey: ['exercises'],
     queryFn: getExercises,
     enabled: isOpen, // Solo cargar cuando el modal se abre
@@ -333,6 +338,7 @@ const DayExercises = ({ nestIndex, control, register, exercisesList, getValues, 
     control,
     name: `days.${nestIndex}.routineExercises`,
   });
+  const sortedExercises = useMemo(() => sortByMuscleGroup(exercisesList), [exercisesList]);
 
   return (
     <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
@@ -340,7 +346,7 @@ const DayExercises = ({ nestIndex, control, register, exercisesList, getValues, 
         <span className="text-xs font-bold text-gray-500 uppercase">Ejercicios</span>
         <button
           type="button"
-          onClick={() => append({ exerciseId: 0, sets: 3, repetitions: 10, weight: 0 })}
+          onClick={() => append({ exerciseId: undefined as unknown as number, sets: 3, repetitions: 10, weight: 0 })}
           className="min-h-11 text-blue-600 hover:text-blue-700 text-xs font-bold flex items-center gap-1"
         >
           <Plus size={14} /> AGREGAR
@@ -353,17 +359,25 @@ const DayExercises = ({ nestIndex, control, register, exercisesList, getValues, 
           <div key={item.id} className="p-3 flex flex-wrap gap-3 items-end">
             {exerciseId && <input type="hidden" {...register(`days.${nestIndex}.routineExercises.${k}.id`, { valueAsNumber: true })} />}
             <div className="flex-1 min-w-[180px]">
-              <label className="text-[10px] font-bold text-gray-400 uppercase mb-1 block">Ejercicio</label>
-              <div className="flex gap-2">
-                <select
-                  {...register(`days.${nestIndex}.routineExercises.${k}.exerciseId`, { valueAsNumber: true })}
-                  className="w-full min-h-11 px-3 bg-white border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
-                >
-                  <option value="">Seleccionar...</option>
-                  {exercisesList.map((ex) => (
-                    <option key={ex.id} value={ex.id}>{ex.name} ({ex.muscleGroup})</option>
-                  ))}
-                </select>
+              <div className="flex gap-2 items-end">
+                <Controller
+                  control={control}
+                  name={`days.${nestIndex}.routineExercises.${k}.exerciseId`}
+                  render={({ field, fieldState }) => (
+                    <SearchableSelect<Exercise>
+                      label="Ejercicio"
+                      placeholder="Buscar ejercicio..."
+                      options={sortedExercises}
+                      value={exercisesList.find((e) => e.id === field.value) ?? null}
+                      onChange={(selected) => field.onChange(selected?.id)}
+                      getLabel={(e) => e.name}
+                      getKey={(e) => e.id}
+                      getGroup={exerciseGroupLabel}
+                      searchBy={matchesExercise}
+                      error={fieldState.error?.message}
+                    />
+                  )}
+                />
                 <button
                   type="button"
                   onClick={() => onOpenExerciseModal(k)}

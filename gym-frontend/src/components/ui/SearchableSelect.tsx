@@ -20,6 +20,8 @@ export interface SearchableSelectProps<T> {
   placeholder?: string;
   emptyMessage?: string;
   disabled?: boolean;
+  /** Mensaje de validación que se muestra debajo del campo. */
+  error?: string;
 }
 
 export function SearchableSelect<T>({
@@ -34,6 +36,7 @@ export function SearchableSelect<T>({
   placeholder,
   emptyMessage = 'Sin resultados',
   disabled = false,
+  error,
 }: SearchableSelectProps<T>) {
   const inputId = useId();
   const listboxId = useId();
@@ -194,6 +197,7 @@ export function SearchableSelect<T>({
           </div>
         )}
       </div>
+      {error && <p className="text-xs font-medium text-rose-600">{error}</p>}
     </div>
   );
 }
