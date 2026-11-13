@@ -11,6 +11,7 @@ import MonthlyTypesPage from './pages/MonthlyTypesPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import StaffPage from './pages/StaffPage';
+import SpacesPage from './pages/SpacesPage';
 import ProductsPage from './pages/ProductsPage';
 import ClassesPage from './pages/ClassesPage';
 import DesignSystemShowcasePage from './pages/DesignSystemShowcasePage';
@@ -37,6 +38,7 @@ function App() {
               <Route path="attendance" element={<AttendancePage />} />
               <Route path="plans" element={<MonthlyTypesPage />} />
               <Route path="staff" element={<StaffPage />} />
+              <Route path="spaces" element={<SpacesPage />} />
               <Route path="products" element={<ProductsPage />} />
               <Route path="classes" element={<ClassesPage />} />
               <Route path="design-system" element={<DesignSystemShowcasePage />} />
