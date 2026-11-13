@@ -20,6 +20,8 @@ export default defineConfig([
       globals: globals.browser,
     },
     rules: {
+      // Spec 0017: sin diálogos nativos. Los avisos van por toast y las confirmaciones por ConfirmModal.
+      'no-alert': 'error',
       // Spec 0008: toISOString() es UTC y entre las 21 y las 24 de Argentina da el día siguiente.
       'no-restricted-syntax': [
         'error',

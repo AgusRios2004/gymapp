@@ -69,7 +69,7 @@ Son los hallazgos de experiencia y diseño que dejó la QA Sesión 02 (tabla en 
 |:---:|:---|:---:|
 | [0015 — Mensajes del backend en español y con fechas legibles](../../specs/0015-mensajes-del-backend-en-espanol.md) | BUG-22, BUG-26 | ✅ implementada (07/10), en la rama `spec-0015` |
 | [0016 — Status de las reglas de negocio, login con 401 y avisos sin alert() nativo](../../specs/0016-status-de-reglas-login-y-avisos-sin-alert.md) | BUG-27, BUG-28, DES-16 | ✅ implementada (12/11), en la rama `spec-0016` |
-| [0017 — Umbral único de stock bajo, selector de ejercicios y confirmaciones](../../specs/0017-stock-bajo-selector-de-ejercicios-y-confirmaciones.md) | BUG-23, BUG-24, DES-15 | ⬜ aprobada |
+| [0017 — Umbral único de stock bajo, selector de ejercicios y confirmaciones](../../specs/0017-stock-bajo-selector-de-ejercicios-y-confirmaciones.md) | BUG-23, BUG-24, DES-15 | ✅ implementada (12/11), en la rama `spec-0016` |
 
 ---
 

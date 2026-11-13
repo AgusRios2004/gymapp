@@ -1,7 +1,7 @@
 ---
 id: 0017
 titulo: Umbral único de stock bajo, selector de ejercicios con buscador y confirmaciones con el modal del design system
-estado: aprobada          # draft | propuesta | aprobada | implementada | archivada
+estado: implementada      # draft | propuesta | aprobada | implementada | archivada
 autor_humano: Agustín
 fecha: 12/11/2026
 adrs_relacionados: [ADR-0001, ADR-0002]
