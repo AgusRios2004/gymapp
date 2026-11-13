@@ -12,6 +12,7 @@ import type { AxiosError } from 'axios';
 import type { ApiResponse } from '../types/api.types';
 import { ClientSchema, AssignRoutineSchema } from '../types/schema.type'; 
 import Button from '../components/ui/Button';
+import ConfirmModal from '../components/ui/ConfirmModal';
 
 import { toast } from 'react-toastify';
 
@@ -35,6 +36,7 @@ export default function ClientsPage() {
   const [editingClient, setEditingClient] = useState<ClientFormData | null>(null);
   const [selectedClientForRoutine, setSelectedClientForRoutine] = useState<Client | null>(null);
   const [updatingStatusId, setUpdatingStatusId] = useState<number | null>(null);
+  const [clientToDeactivate, setClientToDeactivate] = useState<Client | null>(null);
 
   // La query pasa página, tamaño, término de búsqueda y filtros al backend
   const { data: pageData, isLoading, isError } = useQuery({
@@ -104,15 +106,18 @@ export default function ClientsPage() {
     },
   });
 
-  const handleToggleStatus = (client: Client) => {
-    if (client.active) {
-      const confirmed = window.confirm(
-        `¿Desactivar a ${client.name} ${client.lastName}? Se le va a quitar la clase asignada.`
-      );
-      if (!confirmed) return;
-    }
+  const changeStatus = (client: Client) => {
     setUpdatingStatusId(client.id);
     statusMutation.mutate({ id: client.id, active: !client.active });
+  };
+
+  // Desactivar pide confirmación (se pierde la clase asignada); reactivar no.
+  const handleToggleStatus = (client: Client) => {
+    if (client.active) {
+      setClientToDeactivate(client);
+      return;
+    }
+    changeStatus(client);
   };
 
   const handleNewClient = () => {
@@ -321,6 +326,18 @@ export default function ClientsPage() {
         client={selectedClientForRoutine}
         onSave={handleSaveAssignment}
         isLoading={assignRoutineMutation.isPending}
+      />
+
+      <ConfirmModal
+        isOpen={clientToDeactivate !== null}
+        onClose={() => setClientToDeactivate(null)}
+        onConfirm={() => {
+          if (clientToDeactivate) changeStatus(clientToDeactivate);
+          setClientToDeactivate(null);
+        }}
+        title={`¿Desactivar a ${clientToDeactivate?.name ?? ''} ${clientToDeactivate?.lastName ?? ''}?`}
+        description="Se le va a quitar la clase asignada."
+        variant="warning"
       />
     </div>
   );

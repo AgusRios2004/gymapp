@@ -28,6 +28,7 @@ import type { ApiResponse } from '../types/api.types';
 import type { Product, Client, ProductDetailRequest, Payment, Professor } from '../types';
 import { formatDate, todayLocalISO } from '../utils/date';
 import { formatMoney } from '../utils/money';
+import ConfirmModal from '../components/ui/ConfirmModal';
 import { isLowStock } from '../constants/stock';
 
 export default function ProductsPage() {
@@ -35,6 +36,7 @@ export default function ProductsPage() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<'inventory' | 'pos' | 'sales'>('inventory');
   const [searchTerm, setSearchTerm] = useState('');
+  const [productToDelete, setProductToDelete] = useState<Product | null>(null);
   
   // Inventory Modal State
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
@@ -277,7 +279,7 @@ export default function ProductsPage() {
                        <button onClick={() => handleOpenProductModal(p)} className="min-h-11 min-w-11 flex items-center justify-center text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-all">
                           <Edit3 size={18} />
                        </button>
-                       <button onClick={() => { if(confirm("¿Seguro de borrar?")) deleteMutation.mutate(p.id) }} className="min-h-11 min-w-11 flex items-center justify-center text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all">
+                       <button onClick={() => setProductToDelete(p)} aria-label={`Eliminar ${p.productName}`} className="min-h-11 min-w-11 flex items-center justify-center text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all">
                           <Trash2 size={18} />
                        </button>
                     </td>
@@ -473,6 +475,18 @@ export default function ProductsPage() {
            </div>
         </form>
       </Modal>
+
+      <ConfirmModal
+        isOpen={productToDelete !== null}
+        onClose={() => setProductToDelete(null)}
+        onConfirm={() => {
+          if (productToDelete) deleteMutation.mutate(productToDelete.id);
+          setProductToDelete(null);
+        }}
+        title={`¿Eliminar ${productToDelete?.productName ?? ''}?`}
+        description="Se elimina de forma permanente."
+        variant="danger"
+      />
     </div>
   );
 }
