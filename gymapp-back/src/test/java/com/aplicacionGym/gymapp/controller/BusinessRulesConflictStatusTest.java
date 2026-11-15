@@ -134,9 +134,9 @@ class BusinessRulesConflictStatusTest {
         Professor professor = new Professor();
         professor.setName("Pablo");
         professor.setLastName("Rey");
-        professor.setDni("91600002");
+        professor.setDni("91016002");
         professor.setPhone("1155667711");
-        professor.setEmail("91600002@profesores.test");
+        professor.setEmail("91016002@profesores.test");
         professor.setPassword("x");
         professor.setActive(true);
         professor = professorRepository.save(professor);
