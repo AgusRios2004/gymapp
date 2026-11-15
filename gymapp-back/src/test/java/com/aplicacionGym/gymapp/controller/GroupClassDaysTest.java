@@ -1,6 +1,8 @@
 package com.aplicacionGym.gymapp.controller;
 
+import com.aplicacionGym.gymapp.entity.GymSpace;
 import com.aplicacionGym.gymapp.entity.Professor;
+import com.aplicacionGym.gymapp.repository.GymSpaceRepository;
 import com.aplicacionGym.gymapp.repository.ProfessorRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -45,6 +47,18 @@ class GroupClassDaysTest {
     @Autowired
     private ProfessorRepository professorRepository;
 
+    @Autowired
+    private GymSpaceRepository gymSpaceRepository;
+
+    // Spec 0006: el espacio es obligatorio al crear o editar. Uno nuevo por payload, para que las
+    // clases de un test no choquen por espacio con las de otro (la H2 se comparte).
+    private Map<String, Object> newSpaceRef() {
+        GymSpace space = new GymSpace();
+        space.setName("Espacio " + java.util.UUID.randomUUID());
+        space.setActive(true);
+        return Map.of("id", gymSpaceRepository.save(space).getId());
+    }
+
     private Professor saveProfessor(String dni) {
         Professor professor = new Professor();
         professor.setName("Hugo");
@@ -64,6 +78,7 @@ class GroupClassDaysTest {
         payload.put("startTime", "10:00");
         payload.put("endTime", "11:00");
         payload.put("capacity", 20);
+        payload.put("space", newSpaceRef());
         if (daysOfWeek != null) {
             payload.put("daysOfWeek", daysOfWeek);
         }

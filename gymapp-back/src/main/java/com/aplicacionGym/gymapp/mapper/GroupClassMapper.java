@@ -35,6 +35,7 @@ public class GroupClassMapper {
         if (routine != null) {
             dto.setRoutine(new RoutineSummaryResponseDTO(routine.getId(), routine.getName(), routine.getGoal()));
         }
+        dto.setSpace(GymSpaceMapper.toDTO(groupClass.getSpace()));
         return dto;
     }
 }

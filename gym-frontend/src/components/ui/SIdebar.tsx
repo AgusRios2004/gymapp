@@ -8,6 +8,7 @@ import {
   Tag,
   LogOut,
   ShieldPlus,
+  DoorOpen,
 } from 'lucide-react';
 import { SidebarItem } from './SidebarItem';
 import logo from '../../assets/funcional kids.jpeg';
@@ -59,6 +60,14 @@ export const Sidebar = ({ onClose }: SidebarProps) => {
             path="/staff"
             label="Personal"
             icon={<ShieldPlus size={18} />}
+            onClick={onClose}
+          />
+        )}
+        {user?.role === 'ADMIN' && (
+          <SidebarItem
+            path="/spaces"
+            label="Espacios"
+            icon={<DoorOpen size={18} />}
             onClick={onClose}
           />
         )}

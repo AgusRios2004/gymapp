@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Clock, Plus, Trash2, Edit, User as UserIcon, Users, UserMinus, UserPlus, CalendarDays, UserCheck } from 'lucide-react';
+import { Clock, DoorOpen, Plus, Trash2, Edit, User as UserIcon, Users, UserMinus, UserPlus, CalendarDays, UserCheck } from 'lucide-react';
 import { getProfessors } from '../services/professorService';
 import { getClasses, createClass, deleteClass, updateClass, getStudentsByClass, unassignClass, assignClass } from '../services/classService';
+import { getSpaces } from '../services/spaceService';
 import { getRoutines } from '../services/routineService';
 import { createClient, getAllClientsList } from '../services/clientService';
 import { registerAssistance, getAssistanceByDate } from '../services/assistanceService';
 import { todayLocalISO } from '../utils/date';
 import { toast } from 'react-toastify';
-import type { GroupClass, Professor, Client, Assistance, Routine } from '../types';
+import type { GroupClass, GymSpace, Professor, Client, Assistance, Routine } from '../types';
 import { AxiosError } from 'axios';
 import type { ApiResponse } from '../types/api.types';
 import Button from '../components/ui/Button';
@@ -52,6 +53,7 @@ export default function ClassesPage() {
   const [form, setForm] = useState({
     className: '',
     professorId: '',
+    spaceId: '',
     routineId: '',
     daysOfWeek: [] as string[],
     startTime: '10:00',
@@ -90,6 +92,14 @@ export default function ClassesPage() {
     queryFn: getRoutines
   });
 
+  const { data: spaces = [] } = useQuery<GymSpace[]>({
+    queryKey: ['spaces'],
+    queryFn: getSpaces
+  });
+
+  // Solo espacios activos, más el que la clase ya tiene si fue dado de baja (spec 0006, AC-0006-20).
+  const spaceOptions = spaces.filter((sp: GymSpace) => sp.active || String(sp.id) === form.spaceId);
+
   const { data: professors = [] } = useQuery({
     queryKey: ['professors', 'active'],
     queryFn: () => getProfessors(true)
@@ -120,6 +130,7 @@ export default function ClassesPage() {
       setForm({
          className: '',
          professorId: '',
+         spaceId: '',
          routineId: '',
          daysOfWeek: [],
          startTime: '10:00',
@@ -152,6 +163,7 @@ export default function ClassesPage() {
       setForm({
          className: '',
          professorId: '',
+         spaceId: '',
          routineId: '',
          daysOfWeek: [],
          startTime: '10:00',
@@ -159,7 +171,10 @@ export default function ClassesPage() {
          capacity: '20'
       });
     },
-    onError: () => toast.error("❌ Error al actualizar la clase")
+    onError: (error: AxiosError<ApiResponse<unknown>>) => {
+      const message = error.response?.data?.message || "Error al actualizar la clase";
+      toast.error(`❌ ${message}`);
+    }
   });
 
   const assignMutation = useMutation({
@@ -277,6 +292,7 @@ export default function ClassesPage() {
                                     setForm({
                                         className: c.className,
                                         professorId: String(c.professor?.id || ''),
+                                        spaceId: String(c.space?.id || ''),
                                         routineId: String(c.routine?.id || ''),
                                         daysOfWeek: c.daysOfWeek,
                                         startTime: c.startTime,
@@ -311,6 +327,11 @@ export default function ClassesPage() {
                          <p className="text-xs text-slate-500 flex items-center gap-1.5 mt-2">
                             <UserIcon size={13} className="text-slate-400" />
                             {c.professor?.name} {c.professor?.lastName}
+                         </p>
+
+                         <p className="text-xs text-slate-500 flex items-center gap-1.5 mt-1.5">
+                            <DoorOpen size={13} className="text-slate-400" />
+                            {c.space?.name ?? 'Sin espacio'}
                          </p>
 
                          {c.routine && (
@@ -488,6 +509,10 @@ export default function ClassesPage() {
              toast.warning("Seleccioná un profesor");
              return;
            }
+           if (!form.spaceId) {
+             toast.warning("Elegí un espacio para la clase");
+             return;
+           }
            createMutation.mutate({
              ...form,
              capacity: Number(form.capacity)
@@ -523,6 +548,16 @@ export default function ClassesPage() {
               getLabel={(p) => `${p.name} ${p.lastName}`}
             />
 
+            <SearchableSelect<GymSpace>
+              label="Espacio"
+              placeholder="Buscar espacio..."
+              options={spaceOptions}
+              value={spaces.find((sp: GymSpace) => String(sp.id) === form.spaceId) ?? null}
+              onChange={(sp) => setForm({...form, spaceId: sp ? String(sp.id) : ''})}
+              getKey={(sp) => sp.id}
+              getLabel={(sp) => sp.name}
+            />
+
             <SearchableSelect<Routine>
               label="Rutina (Opcional)"
               placeholder="Sin rutina asignada"
@@ -549,6 +584,10 @@ export default function ClassesPage() {
            }
            if (!form.professorId) {
              toast.warning("Seleccioná un profesor");
+             return;
+           }
+           if (!form.spaceId) {
+             toast.warning("Elegí un espacio para la clase");
              return;
            }
            if(editingClassId) {
@@ -589,6 +628,16 @@ export default function ClassesPage() {
               onChange={(p) => setForm({...form, professorId: p ? String(p.id) : ''})}
               getKey={(p) => p.id}
               getLabel={(p) => `${p.name} ${p.lastName}`}
+            />
+
+            <SearchableSelect<GymSpace>
+              label="Espacio"
+              placeholder="Buscar espacio..."
+              options={spaceOptions}
+              value={spaces.find((sp: GymSpace) => String(sp.id) === form.spaceId) ?? null}
+              onChange={(sp) => setForm({...form, spaceId: sp ? String(sp.id) : ''})}
+              getKey={(sp) => sp.id}
+              getLabel={(sp) => sp.name}
             />
 
             <SearchableSelect<Routine>

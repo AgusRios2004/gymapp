@@ -18,4 +18,6 @@ public class GroupClassResponseDTO {
     private int capacity;
     private ProfessorSummaryResponseDTO professor;
     private RoutineSummaryResponseDTO routine;
+    // Spec 0006: null en las clases que todavía no tienen espacio.
+    private GymSpaceResponseDTO space;
 }

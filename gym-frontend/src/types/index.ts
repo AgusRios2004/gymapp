@@ -180,6 +180,12 @@ export interface User {
     token: string;
 }
 
+export interface GymSpace {
+    id: number;
+    name: string;
+    active: boolean;
+}
+
 export interface GroupClass {
     id: number;
     className: string;
@@ -189,6 +195,8 @@ export interface GroupClass {
     endTime: string;
     capacity: number;
     routine?: Routine;
+    /** Espacio donde se dicta; null en las clases anteriores a la spec 0006. */
+    space?: GymSpace | null;
 }
 
 export interface ExerciseLog {
