@@ -1,7 +1,7 @@
 ---
 id: 0006
 titulo: Espacios del gimnasio y choques de horario entre clases
-estado: aprobada               # draft | propuesta | aprobada | implementada | archivada
+estado: implementada           # draft | propuesta | aprobada | implementada | archivada
 autor_humano: Agustín
 fecha: 22/09/2026
 adrs_relacionados: [ADR-0003]

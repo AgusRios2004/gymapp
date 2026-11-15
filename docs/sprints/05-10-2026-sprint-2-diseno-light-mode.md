@@ -68,6 +68,7 @@ Son los hallazgos de experiencia y diseño que dejó la QA Sesión 02 (tabla en 
 | Spec | Cubre | Estado |
 |:---:|:---|:---:|
 | [0015 — Mensajes del backend en español y con fechas legibles](../../specs/0015-mensajes-del-backend-en-espanol.md) | BUG-22, BUG-26 | ✅ implementada (07/10), en la rama `spec-0015` |
+| [0006 — Espacios del gimnasio y choques de horario entre clases](../../specs/0006-espacios-y-choques-de-clases.md) | Detectado en la revisión del 22/09 | ✅ implementada (12/11), en la rama `spec-0006` |
 | Sin escribir | BUG-23, BUG-24, BUG-27, BUG-28, DES-15, DES-16 | ⬜ |
 
 ---
