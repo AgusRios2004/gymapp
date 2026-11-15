@@ -16,10 +16,12 @@ import Modal from '../components/ui/Modal';
 import { Input } from '../components/ui/Input';
 import { toast } from 'react-toastify';
 import type { Professor } from '../types';
+import ConfirmModal from '../components/ui/ConfirmModal';
 
 export default function StaffPage() {
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState('');
+  const [professorToToggle, setProfessorToToggle] = useState<Professor | null>(null);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [formData, setFormData] = useState({
@@ -105,11 +107,8 @@ export default function StaffPage() {
                 </div>
                 <div className="flex gap-1">
                    <button 
-                     onClick={() => {
-                        if(confirm(`¿Deseas ${p.active ? 'dar de baja' : 'reactivar'} a ${p.name}?`)) {
-                           deleteMutation.mutate(p.id);
-                        }
-                     }} 
+                     onClick={() => setProfessorToToggle(p)}
+                     aria-label={`${p.active ? 'Dar de baja a' : 'Reactivar a'} ${p.name}`}
                      className={`min-h-11 min-w-11 flex items-center justify-center rounded-xl transition-colors ${p.active ? 'text-red-500 hover:bg-red-50' : 'text-green-500 hover:bg-green-50'}`}
                    >
                      {p.active ? <UserX size={18} /> : <UserCheck size={18} />}
@@ -209,6 +208,17 @@ export default function StaffPage() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmModal
+        isOpen={professorToToggle !== null}
+        onClose={() => setProfessorToToggle(null)}
+        onConfirm={() => {
+          if (professorToToggle) deleteMutation.mutate(professorToToggle.id);
+          setProfessorToToggle(null);
+        }}
+        title={`${professorToToggle?.active ? '¿Dar de baja a' : '¿Reactivar a'} ${professorToToggle?.name ?? ''}?`}
+        variant="warning"
+      />
     </div>
   );
 }

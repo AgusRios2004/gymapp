@@ -220,3 +220,84 @@ describe('SearchableSelect - value controlado (AC-0005-07)', () => {
     expect(combobox).toHaveValue('');
   });
 });
+
+// Spec 0017: grupos opcionales con encabezado.
+interface Exercise {
+  id: number;
+  name: string;
+  group: string;
+}
+
+const EXERCISES: Exercise[] = [
+  { id: 1, name: 'Press banca', group: 'Pecho' },
+  { id: 2, name: 'Aperturas', group: 'Pecho' },
+  { id: 3, name: 'Sentadilla', group: 'Piernas' },
+  { id: 4, name: 'Peso muerto', group: 'Piernas' },
+];
+
+function renderGrouped() {
+  const onChange = vi.fn();
+  function Controlled() {
+    const [value, setValue] = useState<Exercise | null>(null);
+    return (
+      <SearchableSelect<Exercise>
+        label="Ejercicio"
+        options={EXERCISES}
+        value={value}
+        onChange={(next) => {
+          onChange(next);
+          setValue(next);
+        }}
+        getLabel={(item) => item.name}
+        getKey={(item) => item.id}
+        getGroup={(item) => item.group}
+        searchBy={(item, query) => item.name.toLowerCase().includes(query.toLowerCase())}
+      />
+    );
+  }
+  render(<Controlled />);
+  return { onChange };
+}
+
+describe('SearchableSelect - grupos (spec 0017)', () => {
+  it('AC-0017-04: muestra un encabezado por grupo en el orden en que llegan, sin role option, y cuenta solo las opciones', async () => {
+    const user = userEvent.setup();
+    renderGrouped();
+
+    await user.click(screen.getByRole('combobox', { name: 'Ejercicio' }));
+
+    const listbox = screen.getByRole('listbox');
+    expect(within(listbox).getAllByRole('option')).toHaveLength(4);
+    const headers = within(listbox).getAllByRole('presentation');
+    expect(headers.map((h) => h.textContent)).toEqual(['Pecho', 'Piernas']);
+    // Cada opción queda debajo de su encabezado.
+    const orden = Array.from(listbox.children).map((li) => li.textContent);
+    expect(orden).toEqual(['Pecho', 'Press banca', 'Aperturas', 'Piernas', 'Sentadilla', 'Peso muerto']);
+  });
+
+  it('AC-0017-05: al buscar se ocultan los encabezados de los grupos sin resultados y las flechas saltean encabezados', async () => {
+    const user = userEvent.setup();
+    const { onChange } = renderGrouped();
+
+    await user.click(screen.getByRole('combobox', { name: 'Ejercicio' }));
+    await user.keyboard('sentad');
+
+    const listbox = screen.getByRole('listbox');
+    expect(within(listbox).queryByText('Pecho')).not.toBeInTheDocument();
+    expect(within(listbox).getByText('Piernas')).toBeInTheDocument();
+    expect(within(listbox).getAllByRole('option')).toHaveLength(1);
+
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(onChange).toHaveBeenCalledWith(EXERCISES[2]);
+  });
+
+  it('AC-0017-05: con la lista completa, ArrowDown pasa de la última opción de un grupo a la primera del siguiente', async () => {
+    const user = userEvent.setup();
+    const { onChange } = renderGrouped();
+
+    await user.click(screen.getByRole('combobox', { name: 'Ejercicio' }));
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{Enter}');
+
+    expect(onChange).toHaveBeenCalledWith(EXERCISES[2]);
+  });
+});

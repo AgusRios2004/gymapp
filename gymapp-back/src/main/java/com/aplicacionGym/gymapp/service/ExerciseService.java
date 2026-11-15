@@ -1,6 +1,7 @@
 package com.aplicacionGym.gymapp.service;
 
 import com.aplicacionGym.gymapp.entity.Exercise;
+import com.aplicacionGym.gymapp.exception.BusinessRuleException;
 import com.aplicacionGym.gymapp.exception.ResourceNotFoundException;
 import com.aplicacionGym.gymapp.repository.ExerciseRepository;
 import com.aplicacionGym.gymapp.repository.RoutineExerciseRepository;
@@ -45,7 +46,7 @@ public class ExerciseService {
     public void deleteExercise(Long id) {
         java.util.Objects.requireNonNull(id);
         if (isExerciseInUse(id)) {
-            throw new ResourceNotFoundException("No se puede eliminar el ejercicio porque está en uso en una o más rutinas.");
+            throw new BusinessRuleException("No se puede eliminar el ejercicio porque está en uso en una o más rutinas.");
         }
         if (!exerciseRepository.existsById(id)) {
             throw new ResourceNotFoundException("Ejercicio no encontrado con id: " + id);

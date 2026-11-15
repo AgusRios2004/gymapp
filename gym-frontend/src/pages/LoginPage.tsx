@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { login as apiLogin } from '../services/authService';
 import { useAuth } from '../context/AuthContext';
 import { toast } from 'react-toastify';
+import { isAxiosError } from 'axios';
 import { 
   Dumbbell, 
   Mail, 
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react';
 import Button from '../components/ui/Button';
 
+const CREDENCIALES_INCORRECTAS = 'Email o contraseña incorrectos.';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -29,8 +31,20 @@ export default function LoginPage() {
       toast.success(`👋 ¡Hola de nuevo, ${user.name}!`);
       navigate('/');
     } catch (error) {
-      toast.error("❌ Credenciales inválidas. Revisa tu email y contraseña.");
       console.error(error);
+      if (isAxiosError(error)) {
+        const status = error.response?.status;
+        if (status === 401) {
+          // El backend dice qué pasó; si no trae mensaje, el texto por defecto es el mismo.
+          const message = (error.response?.data as { message?: string } | undefined)?.message;
+          toast.error(message || CREDENCIALES_INCORRECTAS);
+        } else if (status !== undefined && status < 500) {
+          toast.error('No se pudo iniciar sesión.');
+        }
+        // Sin respuesta (red caída) o 5xx: ya avisó el interceptor de lib/axios.
+      } else {
+        toast.error('No se pudo iniciar sesión.');
+      }
     } finally {
       setIsLoading(false);
     }

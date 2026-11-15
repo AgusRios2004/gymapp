@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import ReactDOM from 'react-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import Button from '../ui/Button';
@@ -12,6 +12,8 @@ import CreateExerciseModal from '../exercises/CreateExerciseModal';
 import { toast } from 'react-toastify';
 import { ChevronUp, ChevronDown, Trash2 } from 'lucide-react';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
+import { SearchableSelect } from '../ui/SearchableSelect';
+import { exerciseGroupLabel, matchesExercise, sortByMuscleGroup } from '../../utils/exercises';
 
 interface CreateRoutineModalProps {
   isOpen: boolean;
@@ -30,7 +32,7 @@ const CreateRoutineModal: React.FC<CreateRoutineModalProps> = ({ isOpen, onClose
   const createExerciseMutation = useMutation({
     mutationFn: createExercise,
     onSuccess: (newExercise) => {
-      // Actualizar la cache instantáneamente para que el <select> tenga la opción
+      // Actualizar la cache instantáneamente para que el buscador tenga la opción
       queryClient.setQueryData(['exercises'], (old: Exercise[] | undefined) => old ? [...old, newExercise] : [newExercise]);
       queryClient.invalidateQueries({ queryKey: ['exercises'] });
       
@@ -51,6 +53,8 @@ const CreateRoutineModal: React.FC<CreateRoutineModalProps> = ({ isOpen, onClose
     queryFn: getExercises,
     enabled: isOpen,
   });
+
+  const sortedExercises = useMemo(() => sortByMuscleGroup(exercises), [exercises]);
 
   // Resetear formulario al abrir. Se ajusta el estado durante el render en vez
   // de en un useEffect, para no disparar un render extra en cascada.
@@ -216,18 +220,18 @@ const CreateRoutineModal: React.FC<CreateRoutineModalProps> = ({ isOpen, onClose
                   {day.routineExercises.map((ex, exIndex) => (
                     <div key={exIndex} className="flex flex-wrap gap-3 items-end bg-white p-3 rounded-lg shadow-sm border border-gray-100">
                       <div className="flex-1 min-w-[180px]">
-                        <label className="text-xs font-medium text-gray-500 mb-1 block">Ejercicio</label>
-                        <div className="flex gap-2">
-                          <select
-                            className="w-full min-h-11 text-sm border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500"
-                            value={ex.exerciseId || ''}
-                            onChange={(e) => updateExercise(dayIndex, exIndex, 'exerciseId', Number(e.target.value))}
-                          >
-                            <option value="">Seleccionar...</option>
-                            {exercises.map((e: Exercise) => (
-                              <option key={e.id} value={e.id}>{e.name}</option>
-                            ))}
-                          </select>
+                        <div className="flex gap-2 items-end">
+                          <SearchableSelect<Exercise>
+                            label="Ejercicio"
+                            placeholder="Buscar ejercicio..."
+                            options={sortedExercises}
+                            value={exercises.find((e) => e.id === ex.exerciseId) ?? null}
+                            onChange={(selected) => updateExercise(dayIndex, exIndex, 'exerciseId', selected?.id)}
+                            getLabel={(e) => e.name}
+                            getKey={(e) => e.id}
+                            getGroup={exerciseGroupLabel}
+                            searchBy={matchesExercise}
+                          />
                           <button
                             type="button"
                             onClick={() => setExerciseModalTarget({ dayIndex, exIndex })}

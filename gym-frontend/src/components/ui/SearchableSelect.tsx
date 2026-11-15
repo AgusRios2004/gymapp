@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { normalizeSearch } from '../../utils/search';
@@ -11,10 +11,17 @@ export interface SearchableSelectProps<T> {
   getKey: (item: T) => number | string;
   /** Por defecto: el label contiene la búsqueda, sin distinguir mayúsculas ni tildes. */
   searchBy?: (item: T, query: string) => boolean;
+  /**
+   * Grupo al que pertenece cada opción. Con ella la lista muestra un encabezado cada vez que el grupo
+   * cambia respecto de la opción anterior: no ordena, quien llama pasa las opciones ya agrupadas.
+   */
+  getGroup?: (item: T) => string;
   label?: string;
   placeholder?: string;
   emptyMessage?: string;
   disabled?: boolean;
+  /** Mensaje de validación que se muestra debajo del campo. */
+  error?: string;
 }
 
 export function SearchableSelect<T>({
@@ -24,10 +31,12 @@ export function SearchableSelect<T>({
   getLabel,
   getKey,
   searchBy,
+  getGroup,
   label,
   placeholder,
   emptyMessage = 'Sin resultados',
   disabled = false,
+  error,
 }: SearchableSelectProps<T>) {
   const inputId = useId();
   const listboxId = useId();
@@ -54,10 +63,11 @@ export function SearchableSelect<T>({
 
   useEffect(() => {
     if (!isOpen || highlightedIndex < 0) return;
-    const option = listboxRef.current?.children[highlightedIndex] as HTMLElement | undefined;
+    // Se busca por id y no por posición: con grupos, los encabezados también son hijos de la lista.
+    const option = listboxRef.current?.querySelector<HTMLElement>(`[id="${listboxId}-option-${highlightedIndex}"]`);
     // jsdom no implementa scrollIntoView.
     option?.scrollIntoView?.({ block: 'nearest' });
-  }, [isOpen, highlightedIndex]);
+  }, [isOpen, highlightedIndex, listboxId]);
 
   const close = () => {
     setIsOpen(false);
@@ -149,7 +159,9 @@ export function SearchableSelect<T>({
                 {filteredOptions.map((item, index) => {
                   const isHighlighted = index === highlightedIndex;
                   const isSelected = value !== null && getKey(value) === getKey(item);
-                  return (
+                  const group = getGroup?.(item);
+                  const showHeader = group !== undefined && (index === 0 || getGroup!(filteredOptions[index - 1]) !== group);
+                  const option = (
                     <li
                       key={getKey(item)}
                       id={optionId(index)}
@@ -167,12 +179,25 @@ export function SearchableSelect<T>({
                       {getLabel(item)}
                     </li>
                   );
+                  if (!showHeader) return option;
+                  return (
+                    <Fragment key={getKey(item)}>
+                      <li
+                        role="presentation"
+                        className="px-3.5 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wider text-slate-400"
+                      >
+                        {group}
+                      </li>
+                      {option}
+                    </Fragment>
+                  );
                 })}
               </ul>
             )}
           </div>
         )}
       </div>
+      {error && <p className="text-xs font-medium text-rose-600">{error}</p>}
     </div>
   );
 }

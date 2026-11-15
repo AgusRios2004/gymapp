@@ -1,10 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import ProductsPage from './ProductsPage';
 import { useAuth } from '../context/AuthContext';
-import { getProducts } from '../services/productService';
+import { getProducts, deleteProduct } from '../services/productService';
 import { createProductPayment, getAllPayments } from '../services/paymentService';
 import { getAllClientsList } from '../services/clientService';
 import { getProfessors } from '../services/professorService';
@@ -257,5 +257,62 @@ describe('ProductsPage - montos en formato argentino (spec 0009)', () => {
 
     const row = (await screen.findByText('Marina Suarez')).closest('tr')!;
     expect(row).toHaveTextContent('$25.000');
+  });
+});
+
+// Spec 0017 (BUG-23): el Inventario marca el stock bajo con 5 unidades o menos.
+describe('ProductsPage - stock bajo en el inventario (spec 0017)', () => {
+  it('AC-0017-02: la fila con stock 5 tiene el ícono "Stock bajo" y la de stock 6 no', async () => {
+    mockUser({ id: 5, role: 'PROFESSOR' });
+    vi.mocked(getProducts).mockResolvedValue([
+      { id: 1, productName: 'Proteina', price: 15000, stock: 5 },
+      { id: 2, productName: 'Creatina', price: 25000, stock: 6 },
+    ]);
+    renderProductsPage();
+
+    const lowRow = (await screen.findByText('Proteina')).closest('tr')!;
+    const okRow = (await screen.findByText('Creatina')).closest('tr')!;
+    expect(within(lowRow).getByRole('img', { name: 'Stock bajo' })).toBeInTheDocument();
+    expect(within(okRow).queryByRole('img', { name: 'Stock bajo' })).not.toBeInTheDocument();
+  });
+});
+
+// Spec 0017 (DES-15): borrar un producto confirma con el modal del design system.
+describe('ProductsPage - borrar un producto con ConfirmModal (spec 0017)', () => {
+  beforeEach(() => {
+    vi.mocked(deleteProduct).mockResolvedValue(undefined);
+  });
+
+  it('AC-0017-10: el botón de borrar abre un diálogo con el nombre; confirmar llama a deleteProduct con el id', async () => {
+    mockUser({ id: 5, role: 'ADMIN' });
+    const confirmSpy = vi.spyOn(window, 'confirm');
+    const user = userEvent.setup();
+    renderProductsPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Eliminar Proteina' }));
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Proteina');
+    expect(deleteProduct).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmar' }));
+
+    await vi.waitFor(() => expect(deleteProduct).toHaveBeenCalled());
+    expect(vi.mocked(deleteProduct).mock.calls[0][0]).toBe(PRODUCT.id);
+    expect(confirmSpy).not.toHaveBeenCalled();
+  });
+
+  it('AC-0017-10: cancelar el diálogo no llama a deleteProduct', async () => {
+    mockUser({ id: 5, role: 'ADMIN' });
+    const confirmSpy = vi.spyOn(window, 'confirm');
+    const user = userEvent.setup();
+    renderProductsPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Eliminar Proteina' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancelar' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(deleteProduct).not.toHaveBeenCalled();
+    expect(confirmSpy).not.toHaveBeenCalled();
   });
 });

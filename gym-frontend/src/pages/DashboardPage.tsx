@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { toast } from 'react-toastify';
 import { Users, UserCheck, Dumbbell, TrendingUp, DollarSign, Tag, AlertCircle, GraduationCap, PackageX } from 'lucide-react';
 import { getDashboardStats } from '../services/dashboardService';
 import type { DashboardStats } from '../types/index';
 import { todayLocalISO } from '../utils/date';
+import { LOW_STOCK_THRESHOLD } from '../constants/stock';
 import { formatMoney } from '../utils/money';
 
 interface StatCardProps {
@@ -63,11 +65,11 @@ export default function DashboardPage() {
         window.URL.revokeObjectURL(url);
         document.body.removeChild(a);
       } else {
-        alert("Error al generar el reporte");
+        toast.error("No se pudo generar el reporte.");
       }
     } catch (error) {
       console.error("Error downloading report:", error);
-      alert("Error al conectar con el servidor");
+      toast.error("No se pudo conectar con el servidor. Revisá tu conexión.");
     }
   };
 
@@ -126,7 +128,7 @@ export default function DashboardPage() {
           value={stats.lowStockCount}
           icon={<PackageX size={24} />}
           color="bg-amber-600"
-          description="Productos con stock crítico"
+          description={`Productos con ${LOW_STOCK_THRESHOLD} unidades o menos`}
         />
       </div>
 

@@ -8,6 +8,7 @@ import com.aplicacionGym.gymapp.entity.GroupClass;
 import com.aplicacionGym.gymapp.entity.PaymentProduct;
 import com.aplicacionGym.gymapp.entity.Routine;
 import com.aplicacionGym.gymapp.entity.Person;
+import com.aplicacionGym.gymapp.exception.BusinessRuleException;
 import com.aplicacionGym.gymapp.exception.ResourceNotFoundException;
 import com.aplicacionGym.gymapp.mapper.ClientMapper;
 import com.aplicacionGym.gymapp.mapper.RoutineMapper;
@@ -208,7 +209,7 @@ public class ClientService {
                 .orElseThrow(() -> new ResourceNotFoundException("Cliente no encontrado con id: " + id));
 
         if (!client.isActive()) {
-            throw new ResourceNotFoundException("El cliente ya está desactivado");
+            throw new BusinessRuleException("El cliente ya está desactivado");
         }
 
         client.setActive(false);

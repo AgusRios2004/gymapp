@@ -126,7 +126,7 @@ class CatalogNotFoundMessagesTest {
                         .content(objectMapper.writeValueAsString(routineBody)))
                 .andExpect(status().isOk());
 
-        // El status no se afirma: hoy es 404 y debería ser 409 (BUG-27, fuera de alcance).
+        // El status (409) lo afirma la spec 0016 en BusinessRulesConflictStatusTest (BUG-27).
         mockMvc.perform(comoAdmin(delete("/api/exercises/{id}", exercise.getId())))
                 .andExpect(jsonPath("$.succes").value(false))
                 .andExpect(jsonPath("$.message")
@@ -161,7 +161,7 @@ class CatalogNotFoundMessagesTest {
         paymentRepository.save(
                 new Payment(null, client, professor, plan, 50000, LocalDate.of(2026, 9, 1), PaymentType.MONTHLY));
 
-        // El status no se afirma: hoy es 404 y debería ser 409 (BUG-27, fuera de alcance).
+        // El status (409) lo afirma la spec 0016 en BusinessRulesConflictStatusTest (BUG-27).
         mockMvc.perform(comoAdmin(delete("/api/monthly-type/{id}", plan.getId())))
                 .andExpect(jsonPath("$.succes").value(false))
                 .andExpect(jsonPath("$.message")

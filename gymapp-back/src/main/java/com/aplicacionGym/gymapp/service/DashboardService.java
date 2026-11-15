@@ -20,6 +20,9 @@ import com.aplicacionGym.gymapp.entity.Payment;
 @Service
 public class DashboardService {
 
+    /** Stock bajo: quedan 5 unidades o menos (spec 0017). El frontend tiene su propia constante con el mismo valor. */
+    static final int LOW_STOCK_THRESHOLD = 5;
+
     @Autowired
     private ClientRepository clientRepository;
     @Autowired
@@ -48,8 +51,8 @@ public class DashboardService {
         Double revenue = paymentRepository.sumAmountBetween(currentMonth.atDay(1), currentMonth.atEndOfMonth());
         stats.setMonthlyRevenue(revenue != null ? revenue : 0.0);
 
-        // Count low stock products
-        stats.setLowStockCount(productRepository.countByStockLessThan(5));
+        // Count low stock products (stock <= umbral)
+        stats.setLowStockCount(productRepository.countByStockLessThanEqual(LOW_STOCK_THRESHOLD));
 
         // Calculate Debtors
         List<Client> activeClients = clientRepository.findByActiveTrue();

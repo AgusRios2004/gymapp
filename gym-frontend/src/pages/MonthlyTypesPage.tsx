@@ -19,6 +19,7 @@ import Modal from '../components/ui/Modal';
 import { Input } from '../components/ui/Input';
 import { toast } from 'react-toastify';
 import type { MonthlyType } from '../types';
+import ConfirmModal from '../components/ui/ConfirmModal';
 import { formatMoney } from '../utils/money';
 
 export default function MonthlyTypesPage() {
@@ -28,6 +29,7 @@ export default function MonthlyTypesPage() {
   
   // Form state
   const [type, setType] = useState('');
+  const [planToDelete, setPlanToDelete] = useState<MonthlyType | null>(null);
   const [price, setPrice] = useState('');
   const [durationDays, setDurationDays] = useState('30');
 
@@ -100,11 +102,6 @@ export default function MonthlyTypesPage() {
     }
   };
 
-  const handleDelete = (id: number) => {
-    if (window.confirm("¿Estás seguro de eliminar este plan?")) {
-      deleteMutation.mutate(id);
-    }
-  };
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
@@ -142,7 +139,7 @@ export default function MonthlyTypesPage() {
                      <button onClick={() => handleOpenModal(plan)} className="min-h-11 min-w-11 flex items-center justify-center text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-all">
                         <Edit3 size={18} />
                      </button>
-                     <button onClick={() => handleDelete(plan.id)} className="min-h-11 min-w-11 flex items-center justify-center text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all">
+                     <button onClick={() => setPlanToDelete(plan)} aria-label={`Eliminar ${plan.type}`} className="min-h-11 min-w-11 flex items-center justify-center text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all">
                         <Trash2 size={18} />
                      </button>
                   </div>
@@ -210,6 +207,18 @@ export default function MonthlyTypesPage() {
           </div>
         </form>
       </Modal>
+
+      <ConfirmModal
+        isOpen={planToDelete !== null}
+        onClose={() => setPlanToDelete(null)}
+        onConfirm={() => {
+          if (planToDelete) deleteMutation.mutate(planToDelete.id);
+          setPlanToDelete(null);
+        }}
+        title={`¿Eliminar el plan ${planToDelete?.type ?? ''}?`}
+        description="Se elimina de forma permanente."
+        variant="danger"
+      />
     </div>
   );
 }
