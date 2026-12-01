@@ -38,9 +38,7 @@ public class AuthService {
         Person person = personRepository.findByEmail(email)
                 .orElseThrow(() -> new UnauthenticatedException(CREDENCIALES_INCORRECTAS));
 
-        // Check password (In real world, use passwordEncoder.matches)
-        if (!password.equals(person.getPassword()) &&
-                !passwordEncoder.matches(password, person.getPassword())) {
+        if (!passwordMatches(person, password)) {
             throw new UnauthenticatedException(CREDENCIALES_INCORRECTAS);
         }
 
@@ -63,5 +61,23 @@ public class AuthService {
         response.setToken(token);
 
         return response;
+    }
+
+    // Spec 0018: un hash guardado solo se compara con BCrypt, nunca como texto. Las contraseñas
+    // viejas en texto plano siguen entrando y se guardan hasheadas en el primer login.
+    private boolean passwordMatches(Person person, String password) {
+        String stored = person.getPassword();
+        if (stored == null) {
+            return false;
+        }
+        if (stored.startsWith("$2")) {
+            return passwordEncoder.matches(password, stored);
+        }
+        if (!stored.equals(password)) {
+            return false;
+        }
+        person.setPassword(passwordEncoder.encode(password));
+        personRepository.save(person);
+        return true;
     }
 }

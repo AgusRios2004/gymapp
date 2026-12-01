@@ -39,7 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@WithMockUser
+@WithMockUser(roles = "ADMIN")
 class GroupClassResponseTest {
 
     private static final List<String> PROFESSOR_PRIVATE_FIELDS = List.of("password", "email", "dni", "phone");

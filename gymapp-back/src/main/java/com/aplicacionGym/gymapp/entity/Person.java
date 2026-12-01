@@ -1,5 +1,6 @@
 package com.aplicacionGym.gymapp.entity;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 
 @Entity
@@ -21,6 +22,8 @@ public class Person {
 
     private String email;
 
+    // Se puede recibir, nunca se devuelve (spec 0018).
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String password;
 
     public Person() {
