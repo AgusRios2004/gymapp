@@ -240,7 +240,7 @@ class GymSpaceTest {
     @DisplayName("AC-0006-05: no hay DELETE de espacios")
     void ac_0006_05_noHayDeleteDeEspacios() throws Exception {
         RequestPostProcessor admin = admin("70600015");
-        long id = createSpace(admin, "Sala 0615");
+        long id = createSpace(admin, "Sala 0605 sin delete");
 
         mockMvc.perform(delete("/api/spaces/{id}", id).with(admin))
                 .andExpect(status().isMethodNotAllowed());
