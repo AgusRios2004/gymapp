@@ -4,6 +4,7 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 
@@ -17,10 +18,30 @@ import java.util.function.Function;
 @Component
 public class JwtUtil {
 
-    // Clave secreta fija para mantener la validez de los tokens entre reinicios del servidor
-    private static final String SECRET_STRING = "GymAppSecuritySecretKey2026WithHS256BitEncodingSecretKeyForJWTAuth!";
-    private static final Key SECRET_KEY = Keys.hmacShaKeyFor(SECRET_STRING.getBytes(StandardCharsets.UTF_8));
-    
+    // HS256 necesita una clave de al menos 256 bits.
+    private static final int LARGO_MINIMO_BYTES = 32;
+
+    // Estuvo en el código de un repo público: nadie puede volver a configurarla.
+    private static final String CLAVE_FILTRADA =
+            "GymAppSecuritySecretKey2026WithHS256BitEncodingSecretKeyForJWTAuth!";
+
+    private final Key secretKey;
+
+    // Sin valor por defecto a propósito: es preferible que la app no arranque a que firme los tokens
+    // con una clave que cualquiera puede leer en el repo.
+    public JwtUtil(@Value("${app.jwt.secret:}") String secret) {
+        String clave = secret == null ? "" : secret.trim();
+        if (clave.getBytes(StandardCharsets.UTF_8).length < LARGO_MINIMO_BYTES) {
+            throw new IllegalStateException(
+                    "Falta JWT_SECRET o es muy corta (mínimo 32 caracteres). Generala con: openssl rand -hex 32");
+        }
+        if (clave.equals(CLAVE_FILTRADA)) {
+            throw new IllegalStateException(
+                    "JWT_SECRET es la clave que se filtró en el repo. Generá otra con: openssl rand -hex 32");
+        }
+        this.secretKey = Keys.hmacShaKeyFor(clave.getBytes(StandardCharsets.UTF_8));
+    }
+
     // Tiempo de expiración: 30 días para mantener la sesión iniciada
     private static final long EXPIRATION_TIME = 1000L * 60 * 60 * 24 * 30;
 
@@ -39,7 +60,7 @@ public class JwtUtil {
 
     private Claims extractAllClaims(String token) {
         return Jwts.parserBuilder()
-                .setSigningKey(SECRET_KEY)
+                .setSigningKey(secretKey)
                 .build()
                 .parseClaimsJws(token)
                 .getBody();
@@ -60,7 +81,7 @@ public class JwtUtil {
                 .setSubject(subject)
                 .setIssuedAt(new Date(System.currentTimeMillis()))
                 .setExpiration(new Date(System.currentTimeMillis() + EXPIRATION_TIME))
-                .signWith(SECRET_KEY, SignatureAlgorithm.HS256)
+                .signWith(secretKey, SignatureAlgorithm.HS256)
                 .compact();
     }
 

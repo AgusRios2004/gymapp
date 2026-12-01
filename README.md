@@ -42,7 +42,12 @@
    cd gymapp
    ```
 
-2. **Run with Docker:**
+2. **Set the JWT secret** (required, the backend does not start without it; never commit it):
+   ```bash
+   echo "JWT_SECRET=$(openssl rand -hex 32)" >> gymapp-back/.env
+   ```
+
+3. **Run with Docker:**
    ```bash
    docker compose up --build
    ```
@@ -58,7 +63,7 @@
 
 ### Steps
 1. **Database:** Create a database named `gym_db`.
-2. **Backend:** Update `gymapp-back/src/main/resources/application.properties` and run `./mvnw spring-boot:run`.
+2. **Backend:** Update `gymapp-back/src/main/resources/application.properties` and run `JWT_SECRET=$(openssl rand -hex 32) ./mvnw spring-boot:run` (reuse the same value to keep sessions between restarts).
 3. **Frontend:** Run `npm install` and `npm run dev` in `gym-frontend/`.
 
 ---
