@@ -42,9 +42,9 @@ import shutil
 import subprocess
 import sys
 import time
-import uuid
 import urllib.error
 import urllib.request
+import uuid
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
