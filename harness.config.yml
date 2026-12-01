@@ -62,16 +62,20 @@ agents:
 delegacion:
   enabled: true
 
+  # Quién hace la lectura masiva: lector (subagente haiku, cuota de Claude)
+  # o worker (worker.py con worker_read, acá Gemini por Antigravity).
+  lectura: worker
+
   # Umbral de bloqueo. Un Read sin offset/limit sobre un archivo con más
   # líneas que esto se rechaza.
   max_read_lines: 350
 
   # Acepta gemini-* o claude-*; el proveedor se infiere del nombre.
   # Si ves un 404 acá, el id caducó: actualizá el id, no el código.
-  worker_read: "gemini-3.6-flash"
-  worker_write: "gemini-3.6-flash"
+  worker_read: "agy:gemini-4-argon-low"
+  worker_write: "agy:gemini-4-argon-high"
 
-  timeout_seconds: 60
+  timeout_seconds: 120
   max_tokens_salida: 4096
 
   # De qué variable de entorno sale cada clave. Las claves NO van acá:

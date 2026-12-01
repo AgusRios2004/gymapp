@@ -24,7 +24,12 @@ Uso:
     worker.py write --spec "spec.md" --reference modelo.py --target nuevo.py
 
 Sin dependencias externas: urllib de la stdlib. Proveedor inferido del
-nombre del modelo (gemini-* / claude-*).
+nombre del modelo:
+
+  gemini-* / claude-*   API HTTP del proveedor, con clave en el .env.
+  agy:<id>              CLI de Antigravity dentro de Docker, con un login
+                        propio (`worker.py login`). Sin clave. Los ids salen de
+                        `agy models`.
 """
 
 from __future__ import annotations
@@ -33,8 +38,11 @@ import argparse
 import fnmatch
 import json
 import os
+import shutil
+import subprocess
 import sys
 import time
+import uuid
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -130,13 +138,15 @@ def opcion(cfg: dict, clave: str, porDefecto):
 
 
 def proveedor_de(modelo: str) -> str:
+    if modelo.startswith("agy:"):
+        return "agy"
     if modelo.startswith("gemini"):
         return "gemini"
     if modelo.startswith("claude"):
         return "anthropic"
     raise SystemExit(
         f"✗ No sé qué proveedor usar para el modelo '{modelo}'.\n"
-        "  Los nombres tienen que empezar con 'gemini-' o 'claude-'."
+        "  Los nombres tienen que empezar con 'gemini-', 'claude-' o 'agy:'."
     )
 
 
@@ -155,9 +165,122 @@ def base_url(prov: str) -> str:
     return "https://api.anthropic.com"
 
 
+IMAGEN_AGY = "harness-agy:1"
+VOLUMEN_AGY = "harness-agy-home"
+DOCKERFILE_AGY = """FROM python:3.12-slim
+RUN mkdir -p /seed && chmod 0777 /seed
+"""
+
+
+def docker_agy(*, login: bool, nombre: str = "") -> list[str]:
+    """Arma el `docker run` que encierra a agy.
+
+    `agy --sandbox` NO aísla: lee y escribe fuera de su cwd (verificado el
+    28/11/2026). La frontera es este contenedor. No monta ningún proyecto, ni
+    el HOME, ni el keyring, ni el socket de Docker: solo el binario y un
+    volumen con un login propio. Al invocar, el volumen va en solo lectura y se
+    copia a un tmpfs, así nada de lo que haga el modelo sobrevive a la llamada.
+
+    Lo que NO tapa: la red queda abierta y el modelo puede leer ese login.
+    """
+    agy = shutil.which("agy")
+    if not shutil.which("docker") or not agy:
+        raise SystemExit("✗ Un worker agy:<id> necesita `docker` y `agy` en el PATH.")
+    orden = [
+        "docker", "run", "--rm", "-i",
+        "--read-only", "--cap-drop", "ALL",
+        "--security-opt", "no-new-privileges",
+        "--pids-limit", "256", "--memory", "2g",
+        "--user", f"{os.getuid()}:{os.getgid()}",
+        "--tmpfs", "/tmp:rw,mode=1777,size=512m",
+        "--workdir", "/tmp",
+        "--mount", f"type=bind,src={os.path.realpath(agy)},dst=/opt/agy,readonly",
+    ]  # fmt: skip
+    montaje = f"type=volume,src={VOLUMEN_AGY},dst=/seed"
+    if login:
+        return [*orden, "-t", "--env", "HOME=/seed", "--mount", montaje,
+                IMAGEN_AGY, "/opt/agy"]  # fmt: skip
+    return [
+        *orden, "--name", nombre, "--env", "HOME=/tmp/home",
+        "--mount", montaje + ",readonly", IMAGEN_AGY,
+        "sh", "-c",
+        'cp -R /seed /tmp/home && mkdir /tmp/w && cd /tmp/w && exec "$@"', "sh",
+    ]  # fmt: skip
+
+
+def op_login() -> int:
+    """Construye la imagen y abre agy para loguearse una vez. Interactivo."""
+    subprocess.run(
+        ["docker", "build", "-q", "-t", IMAGEN_AGY, "-"],
+        input=DOCKERFILE_AGY, text=True, check=True,
+    )  # fmt: skip
+    return subprocess.run(docker_agy(login=True)).returncode
+
+
+def invocar_agy(modelo: str, prompt: str, timeout: int) -> tuple[str, dict]:
+    """Llama a agy dentro del contenedor. Sin contenedor no hay llamada.
+
+    El prompt entra por stdin como NDJSON: un paquete de archivos no entra en
+    un argumento y `agy -p` no lee stdin.
+    """
+    id_modelo = modelo.split(":", 1)[1]
+    nombre = f"harness-agy-{uuid.uuid4().hex[:12]}"
+    entrada = json.dumps(
+        {"event": "user", "message": {"role": "user", "content": prompt}}
+    )
+    orden = [
+        *docker_agy(login=False, nombre=nombre),
+        "/opt/agy", "--input-format", "stream-json",
+        "--output-format", "stream-json",
+        "--model", id_modelo, "--sandbox", "--print-timeout", f"{timeout}s",
+    ]  # fmt: skip
+
+    inicio = time.time()
+    try:
+        proc = subprocess.run(
+            orden, input=entrada + "\n", capture_output=True, text=True,
+            timeout=timeout + 20,
+        )  # fmt: skip
+    except subprocess.TimeoutExpired:
+        raise SystemExit(f"✗ agy no respondió en {timeout}s.") from None
+    finally:
+        # Matar al cliente de docker no mata al contenedor.
+        subprocess.run(["docker", "rm", "-f", nombre], capture_output=True)
+    demora = time.time() - inicio
+
+    resultado = None
+    for linea in proc.stdout.splitlines():
+        try:
+            evento = json.loads(linea)
+        except ValueError:
+            continue
+        if isinstance(evento, dict) and evento.get("event") == "result":
+            resultado = evento.get("result") or {}
+
+    if resultado is None or resultado.get("status") != "SUCCESS":
+        detalle = (resultado or {}).get("error") or (proc.stderr or proc.stdout)
+        raise SystemExit(
+            f"✗ agy falló (exit {proc.returncode}): {detalle.strip()[-500:]}\n"
+            "  ¿Falta el login del contenedor? En una terminal: worker.py login"
+        )
+    texto = resultado.get("response") or ""
+    if not texto.strip():
+        raise SystemExit("✗ agy devolvió una respuesta vacía.")
+    um = resultado.get("usage") or {}
+    return texto, {
+        "entrada": um.get("input_tokens", 0),
+        "salida": um.get("output_tokens", 0),
+        "segundos": round(demora, 1),
+        "modelo": modelo,
+    }
+
+
 def invocar(modelo: str, prompt: str, cfg: dict, timeout: int) -> tuple[str, dict]:
     """Devuelve (texto, uso_de_tokens)."""
     prov = proveedor_de(modelo)
+
+    if prov == "agy":
+        return invocar_agy(modelo, prompt, timeout)
 
     if prov == "gemini":
         env = opcion(cfg, "api_key_env_gemini", "GEMINI_API_KEY")
@@ -250,6 +373,19 @@ def reportar(uso: dict) -> None:
     )
 
 
+def registrar(root: str, op: str, uso: dict) -> None:
+    """Una línea por uso, en el mismo log que hook_pre_read.sh. Nunca falla."""
+    try:
+        log = Path(root) / ".harness" / ".estado" / "delegacion.jsonl"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        fila = {"fecha": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                "evento": f"worker_{op}", **uso}  # fmt: skip
+        with log.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(fila, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+
+
 # ---------------------------------------------------------------------------
 # Empaquetado de archivos
 # ---------------------------------------------------------------------------
@@ -319,6 +455,7 @@ def op_read(args, cfg: dict) -> int:
 
     texto, uso = invocar(modelo, prompt, cfg, timeout)
     reportar(uso)
+    registrar(args.root, args.op, uso)
     print(
         f"[worker] evitaste meter ~{bytes_totales // 4} tokens en el contexto principal",
         file=sys.stderr,
@@ -359,6 +496,7 @@ def op_write(args, cfg: dict) -> int:
 
     texto, uso = invocar(modelo, prompt, cfg, timeout)
     reportar(uso)
+    registrar(args.root, args.op, uso)
 
     codigo = limpiar_fences(texto)
     destino.parent.mkdir(parents=True, exist_ok=True)
@@ -394,7 +532,11 @@ def main() -> int:
     pw.add_argument("--target", required=True)
     pw.add_argument("--force", action="store_true")
 
+    sub.add_parser("login", help="loguea agy en su contenedor (una vez)")
+
     args = parser.parse_args()
+    if args.op == "login":
+        return op_login()
     cargar_env(args.root)
     cfg = cargar(args.root, args.config)
 

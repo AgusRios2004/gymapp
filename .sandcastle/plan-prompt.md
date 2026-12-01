@@ -21,7 +21,7 @@ Specs que esperan a un humano (no las planifiques, aunque estén aprobadas):
 
 <pendientes>
 
-!`ls .sandcastle/pendientes/ 2>/dev/null | grep '^spec-' || true`
+{{PENDIENTES}}
 
 </pendientes>
 

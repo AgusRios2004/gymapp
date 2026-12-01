@@ -99,6 +99,13 @@ los archivos involucrados.
 | implementer | que no modificó ni borró los tests del test-author (agregar tests propios sí puede) |
 | implementer y fixer | que nadie tocó `specs/` |
 | reviewer | que la rama sigue en el mismo commit |
+| antes de levantar cada sandbox | que no hay un `.env` en el directorio que se va a montar (`SIN_SECRETOS`, hook del host `onWorktreeReady`) |
+
+**Ninguna fase monta la raíz del repo.** Una fase sin `branchStrategy` usa
+`head`, el default de `docker()`: bind de la carpeta entera, con escritura, y
+con ella el `.env` del proyecto. El planner corría así hasta el 12/10/2026; ahora
+usa `merge-to-head` (un worktree temporal). Como `.sandcastle/pendientes/` no
+está en git, `main.mts` lo lista en el host y se lo pasa por `{{PENDIENTES}}`.
 
 El test-author corre con `HARNESS_GATE_SCOPE=solo-lint`: antes, su hook `Stop`
 le exigía la suite en verde, que es lo contrario de su trabajo, y los logs de
@@ -232,6 +239,25 @@ corta la corrida entera con código de salida 3 y un mensaje claro, en vez de
 contar la spec como fallida y pasar a la vuelta siguiente. Todo lo que sigue
 también es un agente y lo va a chocar. Las ramas quedan como están y la próxima
 corrida retoma cada spec desde su fase.
+
+## Frenos de costo
+
+Dos constantes al principio de `main.mts`. No están en `harness.config.yml` a
+propósito: se cambian en un solo lugar.
+
+| Constante | Valor | Qué corta |
+|:---|:---|:---|
+| `MAX_SPECS_EN_PARALELO` | `2` | Cuántas specs se trabajan por vuelta. Las demás esperan a la siguiente y salen de la base ya mergeada |
+| `TIMEOUT_MIN` | planner 10, test-author 45, implementer 30, fixer 30, reviewer 15, merger 15 | Minutos de reloj por fase |
+
+Una fase que pasa su tope se aborta (`signal` de sandcastle: mata el proceso del
+agente, la rama queda como está). Si era de una spec, la spec va a
+`.sandcastle/pendientes/` con el motivo; el merger cortado deja esa rama
+rechazada y sigue con las otras; el planner cortado termina la corrida con
+código de salida 4.
+
+Es por reloj y no por tokens porque `maxIterations` casi nunca se alcanza (las
+fases cierran en 1 iteración) y los tokens se conocen recién al terminar la fase.
 
 ## Reglas para los prompts
 

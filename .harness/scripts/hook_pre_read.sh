@@ -96,13 +96,25 @@ print(json.dumps({
   exit 2
 }
 
+# Quién hace la lectura masiva: el subagente `lector` (haiku, gasta cuota de
+# Claude) o worker.py (otro proveedor, p. ej. Gemini por la suscripción de
+# Antigravity). Lo decide delegacion.lectura; cualquier otro valor es lector.
+if [ "$(cfg delegacion.lectura lector)" = "worker" ]; then
+  VIA_LECTURA="3. Si necesitás entender varios archivos a la vez: delegá en el worker
+   con una pregunta concreta. Te devuelve viñetas, no los archivos:
+     python3 .harness/scripts/worker.py read --question '...' --paths A B
+   Las líneas que cita son aproximadas: confirmalas con grep -n antes de editar."
+else
+  VIA_LECTURA="3. Si necesitás entender varios archivos a la vez: delegá en el subagente
+   \`lector\` (haiku, solo lectura) con una pregunta concreta. Te devuelve
+   la respuesta con archivo:línea, no los archivos."
+fi
+
 MENSAJE_COMUN="Opciones, de más barata a más cara:
 
 1. Si buscás algo puntual:  grep -n 'patron' ARCHIVO
 2. Si ya sabés dónde mirar: Read con offset y limit sobre ese bloque
-3. Si necesitás entender varios archivos a la vez: delegá en el subagente
-   \`lector\` (haiku, solo lectura) con una pregunta concreta. Te devuelve
-   la respuesta con archivo:línea, no los archivos.
+$VIA_LECTURA
 
 Si vas a EDITAR este archivo, usá la opción 2 sobre el bloque que vas a tocar.
 No delegues: el resumen del worker no conserva los números de línea y el
