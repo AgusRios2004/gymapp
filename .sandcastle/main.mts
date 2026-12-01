@@ -52,6 +52,8 @@
 //      modelos de arriba son los defaults, no una obligación. El reviewer es
 //      la excepción — siempre Claude.
 //   6. Cada fase deja tiempo, iteraciones y tokens en .sandcastle/mediciones.jsonl.
+//   7. Dos frenos de costo, constantes de este archivo: MAX_SPECS_EN_PARALELO
+//      y TIMEOUT_MIN (minutos de reloj por fase).
 //
 // Uso:
 //   npx tsx .sandcastle/main.mts
@@ -95,15 +97,13 @@ const COMANDOS = {
 
 // Alias de modelo -> identificador concreto.
 //
-// Verificado 07/09/2026 contra la doc vigente de la API (ver
-// .harness/schemas-verificados.md): con la familia Claude 5 ya lanzada,
-// "opus"/"sonnet" apuntan a los últimos modelos con ese nombre —
-// claude-opus-5 / claude-sonnet-5, no a los 4.8/4.6. Mismo costo o menor por
-// token que sus predecesores. El harness usa alias justamente para que este
+// Verificado 23/09/2026 (ver .harness/schemas-verificados.md): "opus" apunta
+// a claude-opus-5-5 y "sonnet" a claude-sonnet-5, los últimos modelos con ese
+// nombre. El harness usa alias justamente para que este
 // mapeo sea el único lugar que hay que tocar cuando salga la próxima
 // generación.
 const MODELOS: Record<string, string> = {
-  opus: "claude-opus-5",
+  opus: "claude-opus-5-5",
   sonnet: "claude-sonnet-5",
   haiku: "claude-haiku-4-5-20251001",
 };
@@ -111,7 +111,7 @@ const MODELOS: Record<string, string> = {
 // Proveedor por rol. El valor de `agents.<rol>` es `[proveedor:]modelo`:
 //
 //   opus                     → Claude Code, alias resuelto con MODELOS
-//   claude:claude-opus-5     → Claude Code, id completo
+//   claude:claude-opus-5-5   → Claude Code, id completo
 //   pi:<modelo>              → pi (@mariozechner/pi-coding-agent), p. ej. Gemini
 //   codex:<modelo>           → Codex CLI (OpenAI)
 //
@@ -231,6 +231,59 @@ const AGENTE = {
 const RAMA_BASE = process.env.SANDCASTLE_TARGET_BRANCH || "main";
 const MAX_ITERACIONES = Number(process.env.SANDCASTLE_MAX_ITERATIONS || 5);
 
+// ---------------------------------------------------------------------------
+// Frenos de costo. Constantes a propósito: se cambian acá y en ningún otro lado.
+// ---------------------------------------------------------------------------
+
+// Cuántas specs se trabajan a la vez. El planner puede devolver más: las que
+// sobran esperan a la vuelta siguiente, y salen de la base ya mergeada.
+const MAX_SPECS_EN_PARALELO = 2;
+
+// Minutos de reloj por fase antes de cortarla. maxIterations no frena nada: en
+// mediciones.jsonl (gymapp y tracker-personal, 30 fases al 12/10/2026) casi
+// todas cierran en 1 iteración, y lo que se dispara es cuánto dura esa
+// iteración. Los tokens tampoco sirven de freno: se conocen recién cuando la
+// fase termina, y si falla no quedan.
+//
+// Lo más largo que se midió terminando bien: test-author 31 min, fixer 15,
+// implementer 13, reviewer 6. La excepción es el implementer de bot-finance
+// 0003, 45 min: con este tope se corta, y es el caso que el tope busca. El
+// planner y el reviewer levantan su propio contenedor, así que su reloj
+// incluye commands.install.
+const TIMEOUT_MIN = {
+  planner: 10,
+  testAuthor: 45,
+  implementer: 30,
+  fixer: 30,
+  reviewer: 15,
+  merger: 15,
+};
+
+class TimeoutDeFase extends Error {}
+
+// sandcastle rechaza con signal.reason tal cual, sin envolverlo (index.d.ts de
+// v0.12.0): mata el proceso del agente y deja el worktree y la rama como
+// están. Lo que ya estaba commiteado se retoma en la próxima corrida.
+const conTimeout = async <T,>(
+  fase: keyof typeof TIMEOUT_MIN,
+  fn: (signal: AbortSignal) => Promise<T>,
+): Promise<T> => {
+  const minutos = TIMEOUT_MIN[fase];
+  const corte = new AbortController();
+  const reloj = setTimeout(
+    () =>
+      corte.abort(
+        new TimeoutDeFase(`timeout: ${fase} pasó los ${minutos} min (TIMEOUT_MIN en main.mts).`),
+      ),
+    minutos * 60_000,
+  );
+  try {
+    return await fn(corte.signal);
+  } finally {
+    clearTimeout(reloj);
+  }
+};
+
 // TARGET_BRANCH ahora es un prompt-arg built-in de sandcastle (>=0.12.0):
 // lo resuelve solo a partir de la rama que esté checkouteada en el host al
 // momento de cada run(), y pasarlo a mano por promptArgs rompe con
@@ -256,7 +309,24 @@ if (RAMA_ACTUAL !== RAMA_BASE) {
 // intérprete + todas las deps) tiró HookTimeoutError a los 60000ms el
 // 09/09/2026 y tumbó el proceso entero (excepción no atrapada, no un fallo
 // prolijo de la spec). 5 min de margen.
+//
+// SIN_SECRETOS: ningún sandbox arranca con el .env del proyecto a la vista.
+// Un worktree no lo trae (está fuera de git), pero una fase SIN branchStrategy
+// usa "head" — el default de docker() — y monta la raíz del repo entera, con
+// escritura. Así corrió el planner hasta el 12/10/2026, con el token de
+// producción de un proyecto adentro del contenedor. Si alguien agrega una fase
+// sin estrategia, esto la corta en vez de filtrar el secreto.
+//
+// Es un hook del HOST (onWorktreeReady), no del sandbox: corre en el
+// directorio que se va a montar y ANTES de que exista el contenedor. Los
+// hooks del sandbox corren en paralelo entre sí, así que ahí no hay "primero".
+const SIN_SECRETOS = {
+  command:
+    'if [ -e .env ]; then echo "✗ Hay un .env en $(pwd), que se iba a montar en el sandbox. ' +
+    'A esta fase le falta branchStrategy en main.mts: está usando la raíz del repo." >&2; exit 1; fi',
+};
 const hooks = {
+  host: { onWorktreeReady: [SIN_SECRETOS] },
   sandbox: {
     onSandboxReady: cfg("commands.install")
       ? [{ command: cfg("commands.install"), timeoutMs: 300_000 }]
@@ -340,6 +410,12 @@ if (!aguantaPipeExterno(COMANDOS.TEST_COMMAND)) {
 // Sin esto, una spec trabada se replanifica en cada vuelta y quema una
 // revisión de opus por vuelta sin cambiar nada.
 const DIR_PENDIENTES = ".sandcastle/pendientes";
+const pendientesDelHost = (): string => {
+  const archivos = existsSync(DIR_PENDIENTES)
+    ? readdirSync(DIR_PENDIENTES).filter((f) => f.startsWith("spec-"))
+    : [];
+  return archivos.length ? archivos.join("\n") : "(ninguna)";
+};
 
 const tienePendiente = (id: string): boolean =>
   existsSync(DIR_PENDIENTES) &&
@@ -693,13 +769,16 @@ const procesarSpec = async (spec: SpecPlan): Promise<Resultado> => {
       // Tests rojos primero. Separado del implementer a propósito: si el
       // mismo agente escribe el test y el código, el test se adapta al código.
       const tests = await medir(spec.id, "test-author", ROL.testAuthor, () =>
-        sandbox.run({
-          name: `test-author:${spec.id}`,
-          maxIterations: 20,
-          agent: AGENTE.testAuthor,
-          promptFile: "./.sandcastle/test-prompt.md",
-          promptArgs: argsBase,
-        }),
+        conTimeout("testAuthor", (signal) =>
+          sandbox.run({
+            name: `test-author:${spec.id}`,
+            maxIterations: 20,
+            agent: AGENTE.testAuthor,
+            promptFile: "./.sandcastle/test-prompt.md",
+            promptArgs: argsBase,
+            signal,
+          }),
+        ),
       );
       if (tests.commits.length === 0) {
         return { tipo: "humano", motivo: "el test-author no commiteó nada." };
@@ -743,13 +822,16 @@ const procesarSpec = async (spec: SpecPlan): Promise<Resultado> => {
     }
 
     await medir(spec.id, "implementer", ROL.implementer, () =>
-      sandbox.run({
-        name: `implementer:${spec.id}`,
-        maxIterations: 100,
-        agent: AGENTE.implementer,
-        promptFile: "./.sandcastle/implement-prompt.md",
-        promptArgs: { ...argsBase, TEST_RESULT: resumenDeSalida(testsRojos) },
-      }),
+      conTimeout("implementer", (signal) =>
+        sandbox.run({
+          name: `implementer:${spec.id}`,
+          maxIterations: 100,
+          agent: AGENTE.implementer,
+          promptFile: "./.sandcastle/implement-prompt.md",
+          promptArgs: { ...argsBase, TEST_RESULT: resumenDeSalida(testsRojos) },
+          signal,
+        }),
+      ),
     );
 
     // Control: el implementer no modifica ni borra los tests del test-author.
@@ -819,21 +901,24 @@ const procesarSpec = async (spec: SpecPlan): Promise<Resultado> => {
       // test-author/implementer/fixer, sin crear una nueva.
       const antesDelReviewer = shaDe(spec.rama);
       const revision = await medir(spec.id, `reviewer-${ronda + 1}`, ROL.reviewer, () =>
-        sandcastle.run({
-          hooks,
-          sandbox: docker(),
-          branchStrategy: { type: "branch", branch: spec.rama },
-          name: `reviewer:${spec.id}`,
-          maxIterations: 1,
-          agent: AGENTE.reviewer,
-          promptFile: "./.sandcastle/review-prompt.md",
-          // Misma razón que TEST_RESULT: la compuerta ya corrió, se reusa su
-          // salida en vez de volver a correrla dentro del prompt. En gymapp
-          // verify.sh tarda ~50 s y el reviewer moría por
-          // PromptExpansionTimeoutError aunque la rama estuviera en verde.
-          promptArgs: { ...argsBase, VERIFY_RESULT: resumenDeSalida(gateActual) },
-          output: sandcastle.Output.object({ tag: "revision", schema: revisionSchema }),
-        }),
+        conTimeout("reviewer", (signal) =>
+          sandcastle.run({
+            hooks,
+            sandbox: docker(),
+            branchStrategy: { type: "branch", branch: spec.rama },
+            name: `reviewer:${spec.id}`,
+            maxIterations: 1,
+            agent: AGENTE.reviewer,
+            promptFile: "./.sandcastle/review-prompt.md",
+            // Misma razón que TEST_RESULT: la compuerta ya corrió, se reusa su
+            // salida en vez de volver a correrla dentro del prompt. En gymapp
+            // verify.sh tarda ~50 s y el reviewer moría por
+            // PromptExpansionTimeoutError aunque la rama estuviera en verde.
+            promptArgs: { ...argsBase, VERIFY_RESULT: resumenDeSalida(gateActual) },
+            output: sandcastle.Output.object({ tag: "revision", schema: revisionSchema }),
+            signal,
+          }),
+        ),
       );
 
       // Control: el reviewer no escribe. permissionMode "plan" y
@@ -928,18 +1013,21 @@ const procesarSpec = async (spec: SpecPlan): Promise<Resultado> => {
 
     gateActual = await enSandbox(spec.rama, async (sandbox) => {
       await medir(spec.id, `fixer-${ronda + 1}`, ROL.implementer, () =>
-        sandbox.run({
-          name: `fixer:${spec.id}`,
-          maxIterations: 50,
-          agent: AGENTE.implementer,
-          promptFile: "./.sandcastle/fix-prompt.md",
-          promptArgs: {
-            ...argsBase,
-            HALLAZGOS: JSON.stringify(aCorregir, null, 2),
-            VERIFY_RESULT: resumenDeSalida(gateActual),
-            RONDA: `${ronda + 1} de ${MAX_RONDAS_FIX}`,
-          },
-        }),
+        conTimeout("fixer", (signal) =>
+          sandbox.run({
+            name: `fixer:${spec.id}`,
+            maxIterations: 50,
+            agent: AGENTE.implementer,
+            promptFile: "./.sandcastle/fix-prompt.md",
+            promptArgs: {
+              ...argsBase,
+              HALLAZGOS: JSON.stringify(aCorregir, null, 2),
+              VERIFY_RESULT: resumenDeSalida(gateActual),
+              RONDA: `${ronda + 1} de ${MAX_RONDAS_FIX}`,
+            },
+            signal,
+          }),
+        ),
       );
       return medir(spec.id, "verify", null, () => sandbox.exec(COMANDOS.VERIFY_COMMAND));
     });
@@ -966,14 +1054,37 @@ const procesarSpec = async (spec: SpecPlan): Promise<Resultado> => {
 
 type ResultadoMerge = { fusionadas: string[]; rechazadas: [string, string][] };
 
+// El merge y el commit de "implementada" los hace el orquestador con
+// sandbox.exec, no un agente, y ese shell no tiene identidad de git: la del
+// host suele estar en ~/.gitconfig, que no se monta. `git merge --no-ff` moría
+// con "Committer identity unknown" y la spec, ya aprobada por la revisión, iba
+// a pendientes (tracker-personal, 12/10/2026). Se toma la del host y viaja por
+// variables de entorno: no se escribe en .git/config, que es compartido.
+const identidadDelHost = (): string => {
+  const leer = (clave: string, porDefecto: string): string => {
+    try {
+      return gitHost("config", clave).trim() || porDefecto;
+    } catch {
+      return porDefecto;
+    }
+  };
+  const nombre = leer("user.name", "sandcastle");
+  const correo = leer("user.email", "sandcastle@localhost");
+  return (
+    `export GIT_AUTHOR_NAME=${sh(nombre)} GIT_AUTHOR_EMAIL=${sh(correo)} ` +
+    `GIT_COMMITTER_NAME=${sh(nombre)} GIT_COMMITTER_EMAIL=${sh(correo)}; `
+  );
+};
+
 const mergear = async (aprobadas: SpecPlan[]): Promise<ResultadoMerge> => {
   const resultado: ResultadoMerge = { fusionadas: [], rechazadas: [] };
   const integracion = `sandcastle/integracion-${Date.now()}`;
+  const identidad = identidadDelHost();
 
   await enSandbox(
     integracion,
     async (sandbox) => {
-      const ex = (cmd: string) => sandbox.exec(cmd);
+      const ex = (cmd: string) => sandbox.exec(identidad + cmd);
 
       for (const spec of aprobadas) {
         const antes = (await ex("git rev-parse HEAD")).stdout.trim();
@@ -993,21 +1104,33 @@ const mergear = async (aprobadas: SpecPlan[]): Promise<ResultadoMerge> => {
             continue;
           }
           console.log(`  · ${spec.id}: conflicto al mergear, entra el merger.`);
-          await medir(spec.id, "merger", ROL.merger, () =>
-            sandbox.run({
-              name: `merger:${spec.id}`,
-              maxIterations: 10,
-              agent: AGENTE.merger,
-              promptFile: "./.sandcastle/merge-prompt.md",
-              promptArgs: {
-                ...COMANDOS,
-                SPEC_ID: spec.id,
-                SPEC_TITULO: spec.titulo,
-                BRANCH: spec.rama,
-                CONFLICTO: resumenDeSalida(m),
-              },
-            }),
-          );
+          try {
+            await medir(spec.id, "merger", ROL.merger, () =>
+              conTimeout("merger", (signal) =>
+                sandbox.run({
+                  name: `merger:${spec.id}`,
+                  maxIterations: 10,
+                  agent: AGENTE.merger,
+                  promptFile: "./.sandcastle/merge-prompt.md",
+                  promptArgs: {
+                    ...COMANDOS,
+                    SPEC_ID: spec.id,
+                    SPEC_TITULO: spec.titulo,
+                    BRANCH: spec.rama,
+                    CONFLICTO: resumenDeSalida(m),
+                  },
+                  signal,
+                }),
+              ),
+            );
+          } catch (e) {
+            // Un merger cortado no tumba el merge de las demás: se deshace
+            // esta rama y se sigue. El sandbox sigue usable después del abort.
+            if (!(e instanceof TimeoutDeFase)) throw e;
+            await volver();
+            resultado.rechazadas.push([spec.id, e.message]);
+            continue;
+          }
           const sigue = (await ex("git rev-parse -q --verify MERGE_HEAD")).exitCode === 0;
           const limpio = (await ex("git diff --quiet HEAD")).exitCode === 0;
           if (sigue || !limpio) {
@@ -1092,31 +1215,53 @@ try {
     // --- Fase 1: Plan ------------------------------------------------------
 
     const plan = await medir("-", "planner", ROL.planner, () =>
-      sandcastle.run({
-        hooks,
-        sandbox: docker(),
-        name: "planner",
-        maxIterations: 1, // requerido por Output.object
-        agent: AGENTE.planner,
-        promptFile: "./.sandcastle/plan-prompt.md",
-        // TARGET_BRANCH ya no se pasa: es built-in desde 0.12.0 (ver RAMA_ACTUAL
-        // arriba) y pasarlo a mano tira PromptError.
-        output: sandcastle.Output.object({ tag: "plan", schema: planSchema }),
-      }),
+      conTimeout("planner", (signal) =>
+        sandcastle.run({
+          hooks,
+          sandbox: docker(),
+          // En un worktree, no sobre la raíz del repo (ver SIN_SECRETOS). El
+          // planner solo lee specs y ramas, que están en git; no commitea, así
+          // que el merge de vuelta a HEAD no trae nada.
+          branchStrategy: { type: "merge-to-head" },
+          name: "planner",
+          maxIterations: 1, // requerido por Output.object
+          agent: AGENTE.planner,
+          promptFile: "./.sandcastle/plan-prompt.md",
+          // .sandcastle/pendientes/ se ignora a sí mismo: no existe en el
+          // worktree. Se lista desde el host.
+          promptArgs: { PENDIENTES: pendientesDelHost() },
+          // TARGET_BRANCH ya no se pasa: es built-in desde 0.12.0 (ver RAMA_ACTUAL
+          // arriba) y pasarlo a mano tira PromptError.
+          output: sandcastle.Output.object({ tag: "plan", schema: planSchema }),
+          signal,
+        }),
+      ),
     );
 
     // El prompt ya le muestra los pendientes al planner; esto es por si igual
     // elige uno. Una spec en pendientes replanificada quema una revisión por
     // vuelta sin cambiar nada.
-    const specs = plan.output.specs.filter((s: SpecPlan) => {
+    const candidatas = plan.output.specs.filter((s: SpecPlan) => {
       if (!tienePendiente(s.id)) return true;
       console.log(`  · ${s.id}: tiene un archivo en ${DIR_PENDIENTES}/, se saltea.`);
       return false;
     });
 
-    if (specs.length === 0) {
+    if (candidatas.length === 0) {
       console.log("No hay specs aprobadas para trabajar. Listo.");
       break;
+    }
+
+    // El planner solo devuelve specs que no se pisan entre sí, así que
+    // cualquier recorte es válido. Las demás se replanifican en la vuelta que
+    // sigue, contra la base con estas ya mergeadas.
+    const specs = candidatas.slice(0, MAX_SPECS_EN_PARALELO);
+    if (candidatas.length > specs.length) {
+      const enEspera = candidatas.slice(MAX_SPECS_EN_PARALELO).map((s: SpecPlan) => s.id);
+      console.log(
+        `  · ${enEspera.join(", ")}: esperan a la vuelta siguiente ` +
+          `(MAX_SPECS_EN_PARALELO = ${MAX_SPECS_EN_PARALELO}).`,
+      );
     }
 
     console.log(`${specs.length} spec(s) para trabajar en paralelo:`);
@@ -1190,6 +1335,12 @@ try {
   }
 } catch (e) {
   if (esLimiteDeUso(e)) cortarPorLimite(e);
+  // Hasta acá solo llega el timeout del planner: los de las fases de una spec
+  // terminan en pendientes/ y el del merger en una rama rechazada.
+  if (e instanceof TimeoutDeFase) {
+    console.error(`\n✗ ${e.message}\n  Corrida cortada. Las ramas sandcastle/spec-* quedan como están.`);
+    process.exit(4);
+  }
   throw e;
 }
 
