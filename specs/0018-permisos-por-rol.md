@@ -23,6 +23,7 @@ Aprobadas por el usuario el 30/11/2026: solo el ADMIN maneja administradores y p
 4. Sin permiso se responde 403 con `WebApiResponse`.
 5. `password` se puede enviar pero nunca se devuelve.
 6. El login no acepta el hash guardado como contraseña. Una contraseña vieja en texto plano sigue entrando y se guarda hasheada en ese momento.
+7. El front no tiene alta pública de profesores: `/register` lleva al login. Al staff lo da de alta el admin desde Staff.
 
 ## Casos de borde
 
@@ -40,12 +41,12 @@ Aprobadas por el usuario el 30/11/2026: solo el ADMIN maneja administradores y p
 | AC-0018-05 | Ninguna respuesta de profesores incluye `password` | `RolePermissionsTest` |
 | AC-0018-06 | El hash guardado no sirve como contraseña; la real sí | `RolePermissionsTest` |
 | AC-0018-07 | Una contraseña en texto plano entra y queda hasheada; una nula responde 401 | `RolePermissionsTest` |
+| AC-0018-08 | `/register` no ofrece alta pública de profesores y lleva al login | `App.test.tsx` |
 
 ## Fuera de alcance
 
 - Que el alumno cargue sus propios hábitos o ejercicios: se decide aparte.
 - Diferencias entre ADMIN y PROFESSOR fuera de administradores y profesores.
-- El alta pública de profesores de `/register`: ya respondía 401.
 
 ## Notas de handoff
 
