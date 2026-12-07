@@ -44,6 +44,8 @@ spec_coverage:
     - "gymapp-back/src/test/**/*.java"
     - "gym-frontend/src/**/*.test.ts"
     - "gym-frontend/src/**/*.test.tsx"
+    # Spec 0021: backup y restore contra MySQL real; los corre el job db-backup-restore-test.
+    - "scripts/db/test-*.sh"
   ac_pattern: "AC-[0-9]{4}-[0-9]{2}"
 
 # Modelo por rol. Valores válidos: opus | sonnet | haiku | inherit.
