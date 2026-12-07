@@ -1,0 +1,41 @@
+# Spec 0021 (AC-0021-05, 06, 07): prueba backup.sh y restore.sh contra una MySQL 8 real.
+# No es parte de verify.sh: la compuerta local corre sin Docker (ADR-0005).
+
+name: db-backup-restore-test
+
+on:
+  pull_request:
+    paths:
+      - "gymapp-back/src/main/resources/db/migration/**"
+      - "scripts/db/**"
+      - ".github/workflows/db-*.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup-restore:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: solo-ci
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -psolo-ci"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar age
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq age
+
+      - name: "AC-0021-05/06/07: backup cifrado, restore idéntico y restore que se niega"
+        env:
+          TEST_DB_HOST: 127.0.0.1
+          TEST_DB_PORT: "3306"
+          TEST_DB_USER: root
+          TEST_DB_PASSWORD: solo-ci
+        run: bash scripts/db/test-backup-restore.sh

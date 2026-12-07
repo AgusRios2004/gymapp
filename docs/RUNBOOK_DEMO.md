@@ -42,7 +42,7 @@ La base de la demo se creó con contraseñas fijas que están en el historial p�
 
 1. Hacer un backup si hay algo que interese conservar.
 2. Borrar las tablas de la base de la demo (o crear una base nueva y apuntar `DB_URL` a ella).
-3. Redeployar con las variables de arriba. Al arrancar sobre la base vacía, Hibernate crea el esquema y el seed carga la demo.
+3. Redeployar con las variables de arriba. Al arrancar sobre la base vacía, Flyway crea el esquema (spec 0021) y el seed carga la demo.
 
 ## Base nueva de un gimnasio real
 
