@@ -3,7 +3,6 @@ package com.aplicacionGym.gymapp.config;
 import com.aplicacionGym.gymapp.entity.*;
 import com.aplicacionGym.gymapp.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
@@ -16,9 +15,9 @@ import java.util.*;
  * rutinas, registros de entrenamiento, comidas, hidratación y suplementación.
  */
 @Component
-// Los tests lo apagan con app.seed.enabled=false (src/test/resources/application.properties).
-@ConditionalOnProperty(name = "app.seed.enabled", havingValue = "true", matchIfMissing = true)
-public class HeavyDataLoader implements CommandLineRunner {
+// Spec 0019: no corre solo. Lo llama DataLoader, dentro de su transacción y solo sobre una base vacía.
+@ConditionalOnProperty(name = "app.seed.enabled", havingValue = "true")
+public class HeavyDataLoader {
 
     @Autowired
     private ClientRepository clientRepository;
@@ -49,14 +48,7 @@ public class HeavyDataLoader implements CommandLineRunner {
     private static final String[] NAMES_WOMEN = {"Valentina", "Camila", "Sofía", "Martina", "Lucía", "Emma", "Paula", "Florencia", "Delfina", "Micaela", "Carolina", "Julieta", "Agustina", "Victoria", "Antonella", "Camila", "Lourdes"};
     private static final String[] LASTNAMES = {"González", "Rodríguez", "Gómez", "Fernández", "López", "Díaz", "Martínez", "Pérez", "García", "Sánchez", "Romero", "Sosa", "Torres", "Álvarez", "Ruiz", "Ramírez", "Flores", "Benítez", "Acosta", "Medina"};
 
-    @Override
-    public void run(String... args) throws Exception {
-        // Solo ejecuta la carga masiva si hay menos de 50 alumnos registrados
-        if (clientRepository.count() >= 50) {
-            System.out.println("⚡ HeavyDataLoader: La base de datos ya contiene un volumen alto de datos (" + clientRepository.count() + " clientes). Omitiendo mega-seed.");
-            return;
-        }
-
+    public void seed(String passwordHash) {
         System.out.println("🔥 HEAVY DATA LOADER: Iniciando carga masiva de datos extrema...");
         long startTime = System.currentTimeMillis();
 
@@ -74,7 +66,7 @@ public class HeavyDataLoader implements CommandLineRunner {
             prof.setDni("3" + String.format("%07d", 1000000 + i * 8521));
             prof.setPhone("+54 9 11 " + (40000000 + random.nextInt(9000000)));
             prof.setEmail(name.toLowerCase() + "." + lastName.toLowerCase() + "@gymania.com");
-            prof.setPassword("$2a$10$e8Z4N.zT1s4w9Z"); // Mock BCrypt
+            prof.setPassword(passwordHash);
             prof.setActive(true);
             professors.add(professorRepository.save(prof));
         }
@@ -92,7 +84,7 @@ public class HeavyDataLoader implements CommandLineRunner {
             client.setDni("4" + String.format("%07d", 2000000 + i * 4321));
             client.setPhone("+54 9 11 " + (50000000 + random.nextInt(9000000)));
             client.setEmail(name.toLowerCase() + i + "." + lastName.toLowerCase() + "@gmail.com");
-            client.setPassword("123456");
+            client.setPassword(passwordHash);
             client.setActive(random.nextDouble() > 0.15); // 85% activos
             
             double baseHeight = isMale ? 1.70 + (random.nextDouble() * 0.22) : 1.55 + (random.nextDouble() * 0.20);
