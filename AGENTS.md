@@ -47,3 +47,6 @@ No copiar el contenido de esos documentos acá. Se leen cuando hacen falta.
 2. Test rojo antes de implementación; cada test cita su `AC-ID`.
 3. Una tarea no se cierra con el suite en rojo.
 4. Una tarea = un diff. Lo que se ve de paso se anota, no se arregla.
+5. Al cerrar una tarea en una sesión interactiva, si cambió el foco o se tomó una decisión,
+   anotarlo en una línea con fecha en `~/WorkSpace/notes/projects/gymapp/index.md`
+   (secciones Current focus / Decisions / Log). Sandcastle no lo hace: no ve el vault.
