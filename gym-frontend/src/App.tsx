@@ -9,7 +9,6 @@ import ClientDetailPage from './pages/ClientDetailPage';
 import AttendancePage from './pages/AttendancePage';
 import MonthlyTypesPage from './pages/MonthlyTypesPage';
 import LoginPage from './pages/LoginPage';
-import RegisterPage from './pages/RegisterPage';
 import StaffPage from './pages/StaffPage';
 import SpacesPage from './pages/SpacesPage';
 import ProductsPage from './pages/ProductsPage';
@@ -25,7 +24,6 @@ function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
           
           <Route element={<ProtectedRoute />}>
             <Route path="/" element={<MainLayout />}>
