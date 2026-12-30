@@ -93,6 +93,24 @@ if [ "$MODO" = "rapido" ]; then
     exit 0
   fi
 
+  # commands.file_glob: a qué archivos se les corren esos dos comandos. Sin la
+  # clave, a todos. Con ruff, un .ts o un .yml pasado explícito se parsea como
+  # Python y da error de sintaxis: un repo Python pone "*.py" y el resto se omite.
+  # Cada patrón se compara con la ruta relativa a la raíz y con el nombre solo.
+  PATRONES="$(cfg commands.file_glob '')"
+  if [ -n "$PATRONES" ] && ! python3 - "$ARCHIVO" "$RAIZ" "$PATRONES" <<'PY'
+import fnmatch, os, sys
+archivo, raiz, patrones = sys.argv[1], sys.argv[2], sys.argv[3].splitlines()
+rel = os.path.relpath(os.path.join(raiz, archivo), raiz)
+nombre = os.path.basename(rel)
+sys.exit(0 if any(p.strip() and (fnmatch.fnmatch(rel, p.strip()) or fnmatch.fnmatch(nombre, p.strip()))
+                  for p in patrones) else 1)
+PY
+  then
+    gris "· $ARCHIVO no entra en commands.file_glob: nada que hacer"
+    exit 0
+  fi
+
   fallo=0
   [ -n "$FMT_FILE" ]  && { correr "formato"  "${FMT_FILE//\{file\}/$ARCHIVO}"  || fallo=1; }
   [ -n "$LINT_FILE" ] && { correr "lint"     "${LINT_FILE//\{file\}/$ARCHIVO}" || fallo=1; }
