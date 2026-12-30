@@ -27,6 +27,7 @@
 | ¿Qué toca en las próximas semanas? | [`sprints/`](./sprints/) |
 | ¿Qué se probó y qué bugs salieron? | [`notes/`](./notes/) |
 | ¿Cómo se ve la UI? | [`DESIGN_SYSTEM.md`](./DESIGN_SYSTEM.md) |
+| ¿Cómo se maneja la demo o se arranca una base nueva? | [`RUNBOOK_DEMO.md`](./RUNBOOK_DEMO.md) |
 
 ---
 
@@ -37,6 +38,7 @@ docs/
 ├── SITEMAP.md              ← este archivo — índice de todo
 ├── ROADMAP.md               ← vista de meses/capas, para planificar próximas semanas
 ├── DESIGN_SYSTEM.md         ← tokens de diseño vigentes (light mode, marca emerald)
+├── RUNBOOK_DEMO.md          ← datos de prueba, demo pública y primer admin de una base nueva
 ├── adr/                     ← decisiones de arquitectura, una por archivo, no se editan
 │   ├── README.md            ← formato y convención de numeración
 │   ├── 0001-color-de-marca-emerald.md
