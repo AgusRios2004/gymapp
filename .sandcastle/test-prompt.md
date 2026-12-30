@@ -30,6 +30,12 @@ implementación, no prueban lo que falta.
 
 Convenciones del proyecto:
 
+<reglas-generales>
+
+!`cat .harness/REGLAS.md 2>/dev/null`
+
+</reglas-generales>
+
 <agents-md>
 
 !`cat AGENTS.md 2>/dev/null`

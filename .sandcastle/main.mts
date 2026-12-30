@@ -95,17 +95,14 @@ const COMANDOS = {
   VERIFY_COMMAND: "bash .harness/scripts/verify.sh",
 };
 
-// Alias de modelo -> identificador concreto.
-//
-// Verificado 23/09/2026 (ver .harness/schemas-verificados.md): "opus" apunta
-// a claude-opus-5-5 y "sonnet" a claude-sonnet-5, los últimos modelos con ese
-// nombre. El harness usa alias justamente para que este
-// mapeo sea el único lugar que hay que tocar cuando salga la próxima
-// generación.
+// Alias de modelo -> identificador concreto. Sale de `modelos` en
+// .harness/defaults.yml, que se edita en commons para todos los proyectos. Si el
+// harness instalado es viejo y no lo trae, el alias pasa tal cual: Claude Code
+// también lo entiende.
 const MODELOS: Record<string, string> = {
-  opus: "claude-opus-5-5",
-  sonnet: "claude-sonnet-5",
-  haiku: "claude-haiku-4-5-20251001",
+  opus: cfg("modelos.opus", "opus"),
+  sonnet: cfg("modelos.sonnet", "sonnet"),
+  haiku: cfg("modelos.haiku", "haiku"),
 };
 
 // Proveedor por rol. El valor de `agents.<rol>` es `[proveedor:]modelo`:

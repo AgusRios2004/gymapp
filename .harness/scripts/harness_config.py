@@ -14,6 +14,10 @@ Uso como CLI:
     python3 harness_config.py commands.typecheck --default ""
     python3 harness_config.py spec_coverage.test_glob --config otro.yml
 
+Los valores que el proyecto no define salen de defaults.yml (../defaults.yml
+respecto de este script), que se edita en commons. Orden: proyecto, defaults.yml,
+--default.
+
 Devuelve el valor por stdout. Si no existe y no hay --default, sale con 1.
 Las listas se imprimen una por linea.
 """
@@ -33,8 +37,31 @@ def desnudar(valor: str) -> str:
     return valor
 
 
+# resolve(): .claude/hooks/ son symlinks a .harness/scripts/.
+DEFAULTS = Path(__file__).resolve().parent.parent / "defaults.yml"
+
+
+def fusionar(base: dict, encima: dict) -> dict:
+    """Mezcla en profundidad. Una clave vacía en `encima` no tapa a `base`."""
+    salida = dict(base)
+    for clave, valor in encima.items():
+        previo = salida.get(clave)
+        if isinstance(previo, dict) and isinstance(valor, dict):
+            salida[clave] = fusionar(previo, valor)
+        elif valor not in ("", {}) or clave not in salida:
+            salida[clave] = valor
+    return salida
+
+
 def leer_config(path: Path) -> dict:
-    """Parsea el archivo. Devuelve {} si no existe."""
+    """Config del proyecto sobre los defaults de commons. {} si no existe."""
+    if not path.exists():
+        return {}
+    return fusionar(parsear(DEFAULTS), parsear(path))
+
+
+def parsear(path: Path) -> dict:
+    """Parsea un archivo. Devuelve {} si no existe."""
     if not path.exists():
         return {}
 

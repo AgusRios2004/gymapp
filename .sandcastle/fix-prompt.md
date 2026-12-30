@@ -27,6 +27,12 @@ Cada uno trae un `id`, el `archivo` y la `linea` donde el reviewer lo vio, un
 
 # CONTEXTO
 
+<reglas-generales>
+
+!`cat .harness/REGLAS.md 2>/dev/null`
+
+</reglas-generales>
+
 <agents-md>
 
 !`cat AGENTS.md 2>/dev/null`

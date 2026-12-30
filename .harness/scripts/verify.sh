@@ -103,15 +103,30 @@ fi
 
 echo "── verify: $(cfg project.name "$(basename "$RAIZ")") ──"
 
-# Copia vendoreada vieja: avisa, no falla. Solo se puede comparar donde commons
-# existe (la máquina de desarrollo); en CI el origen no está y se omite.
-ORIGEN="$(sed -n 's/^origen: *//p' "$RAIZ/.harness/VERSION" 2>/dev/null)"
-if [ -n "$ORIGEN" ] && [ -d "$ORIGEN/scripts" ] && [ "$AQUI" != "$ORIGEN/scripts" ]; then
-  for f in "$ORIGEN"/scripts/*; do
+# Lo que viene de commons no se edita en el proyecto: el próximo --update lo
+# pisaría, y mientras tanto este repo tendría reglas distintas a los demás.
+if [ -f "$RAIZ/.harness/SUMAS" ]; then
+  if ! TOCADOS="$(cd "$RAIZ" && sha256sum --check --quiet .harness/SUMAS 2>/dev/null)"; then
+    rojo "✗ Hay archivos de commons editados o borrados en este proyecto:"
+    printf '%s\n' "$TOCADOS" | sed 's/^/    /'
+    echo "  Hacé el cambio en commons/harness y corré install.sh --update."
+    exit 1
+  fi
+elif [ -f "$RAIZ/.harness/REGLAS.md" ]; then
+  rojo "✗ Falta .harness/SUMAS. Corré install.sh --update desde commons."
+  exit 1
+fi
+
+# Copia vieja: avisa, no falla. Solo se puede comparar si commons está al lado
+# (o en HARNESS_COMMONS); en CI y en el sandbox no está y se omite.
+KIT="${HARNESS_COMMONS:-$RAIZ/../commons}/harness"
+if [ -d "$KIT/scripts" ]; then
+  for f in "$KIT"/scripts/* "$KIT/REGLAS.md" "$KIT/defaults.yml"; do
     [ -f "$f" ] || continue
-    if ! cmp -s "$f" "$AQUI/$(basename "$f")"; then
-      gris "⚠ .harness/scripts/ está desactualizado respecto de commons."
-      gris "  $ORIGEN/install.sh --update $RAIZ"
+    case "$f" in */scripts/*) copia="$AQUI/$(basename "$f")" ;; *) copia="$RAIZ/.harness/$(basename "$f")" ;; esac
+    if ! cmp -s "$f" "$copia"; then
+      gris "⚠ El harness está desactualizado respecto de commons."
+      gris "  $KIT/install.sh --update $RAIZ"
       break
     fi
   done
