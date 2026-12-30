@@ -55,7 +55,8 @@ docs/
 │   ├── 0010-capa2-revision-humana-obligatoria.md
 │   ├── 0011-reloj-inyectado-zona-del-negocio.md
 │   ├── 0012-espacios-y-choques-de-clases.md
-│   └── 0013-flyway-dueno-del-esquema.md
+│   ├── 0013-flyway-dueno-del-esquema.md
+│   └── 0014-flyway-reconoce-tidb.md
 ├── notes/                  ← notas internas, bitácoras, QA logs
 │   ├── BITACORA_QA.md
 │   └── QA_SESION_02.md
@@ -173,7 +174,8 @@ gymapp/
 │   │   ├── 0010-capa2-revision-humana-obligatoria.md
 │   │   ├── 0011-reloj-inyectado-zona-del-negocio.md
 │   │   ├── 0012-espacios-y-choques-de-clases.md
-│   │   └── 0013-flyway-dueno-del-esquema.md
+│   │   ├── 0013-flyway-dueno-del-esquema.md
+│   │   └── 0014-flyway-reconoce-tidb.md
 │   ├── notes/
 │   │   ├── BITACORA_QA.md
 │   │   └── QA_SESION_02.md

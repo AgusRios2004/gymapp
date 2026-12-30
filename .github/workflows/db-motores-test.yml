@@ -1,0 +1,73 @@
+# ADR-0013 / spec 0021: arranca el backend con Flyway contra los motores reales (TiDB, que es la base de la
+# demo, y MySQL 8), sobre una base vacía y sobre una base creada por Hibernate sin historial de Flyway.
+# Los tests de verify.sh corren en H2 (ADR-0005) y no vieron que el baseline fallaba en TiDB (deploy del 30/12/2026).
+
+name: db-motores-test
+
+on:
+  pull_request:
+    paths:
+      - "gymapp-back/pom.xml"
+      - "gymapp-back/src/main/resources/**"
+      - "gymapp-back/src/main/java/com/aplicacionGym/gymapp/entity/**"
+      - "gymapp-back/src/main/java/com/aplicacionGym/gymapp/config/**"
+      - "gymapp-back/src/test/java/com/aplicacionGym/gymapp/db/FlywayMotorRealTest.java"
+      - "gymapp-back/src/test/resources/db/**"
+      - ".github/workflows/db-motores-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  flyway:
+    name: flyway (${{ matrix.motor }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Misma línea que TiDB Cloud (se presenta como MySQL 8.0.11). Si la demo cambia de versión, ajustar acá.
+          - motor: tidb
+            imagen: pingcap/tidb:v8.5.1
+            puerto_interno: 4000
+            password: ""
+          - motor: mysql
+            imagen: mysql:8.0
+            puerto_interno: 3306
+            password: solo-ci
+    services:
+      db:
+        image: ${{ matrix.imagen }}
+        env:
+          MYSQL_ROOT_PASSWORD: ${{ matrix.password }}
+        ports: ["3306:${{ matrix.puerto_interno }}"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: maven }
+
+      - name: Esperar a que la base acepte conexiones
+        env:
+          MYSQL_PWD: ${{ matrix.password }}
+        run: |
+          for _ in $(seq 1 60); do
+            mysql -h 127.0.0.1 -P 3306 -u root -e "SELECT VERSION()" && exit 0
+            sleep 2
+          done
+          echo "La base no levantó" >&2
+          exit 1
+
+      - name: FlywayMotorRealTest
+        working-directory: gymapp-back
+        env:
+          TEST_DB_HOST: 127.0.0.1
+          TEST_DB_PORT: "3306"
+          TEST_DB_USER: root
+          TEST_DB_PASSWORD: ${{ matrix.password }}
+        run: |
+          ./mvnw -B test -Dtest=FlywayMotorRealTest -Dsurefire.failIfNoSpecifiedTests=false
+          # Si falta TEST_DB_HOST el test se saltea y el job quedaría verde sin probar nada.
+          grep -q 'Skipped: 0' target/surefire-reports/*FlywayMotorRealTest.txt

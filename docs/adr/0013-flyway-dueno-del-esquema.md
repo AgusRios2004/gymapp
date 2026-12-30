@@ -1,7 +1,7 @@
 # 0013 — Flyway es el dueño del esquema; Hibernate solo valida
 
 **Fecha:** 07/12/2026
-**Estado:** Activa
+**Estado:** Activa · Complementada por [ADR-0014](./0014-flyway-reconoce-tidb.md) (TiDB)
 
 ## Contexto
 
