@@ -27,6 +27,7 @@
 | ¿Qué toca en las próximas semanas? | [`sprints/`](./sprints/) |
 | ¿Qué se probó y qué bugs salieron? | [`notes/`](./notes/) |
 | ¿Cómo se ve la UI? | [`DESIGN_SYSTEM.md`](./DESIGN_SYSTEM.md) |
+| ¿Cómo se hace o se restaura un backup? ¿Cómo se deploya una migración? | [`RUNBOOK_BACKUPS.md`](./RUNBOOK_BACKUPS.md) |
 | ¿Cómo se maneja la demo o se arranca una base nueva? | [`RUNBOOK_DEMO.md`](./RUNBOOK_DEMO.md) |
 
 ---
@@ -39,6 +40,7 @@ docs/
 ├── ROADMAP.md               ← vista de meses/capas, para planificar próximas semanas
 ├── DESIGN_SYSTEM.md         ← tokens de diseño vigentes (light mode, marca emerald)
 ├── RUNBOOK_DEMO.md          ← datos de prueba, demo pública y primer admin de una base nueva
+├── RUNBOOK_BACKUPS.md       ← backup diario cifrado, restauración y deploy de migraciones
 ├── adr/                     ← decisiones de arquitectura, una por archivo, no se editan
 │   ├── README.md            ← formato y convención de numeración
 │   ├── 0001-color-de-marca-emerald.md
@@ -52,7 +54,8 @@ docs/
 │   ├── 0009-estandar-mobile.md
 │   ├── 0010-capa2-revision-humana-obligatoria.md
 │   ├── 0011-reloj-inyectado-zona-del-negocio.md
-│   └── 0012-espacios-y-choques-de-clases.md
+│   ├── 0012-espacios-y-choques-de-clases.md
+│   └── 0013-flyway-dueno-del-esquema.md
 ├── notes/                  ← notas internas, bitácoras, QA logs
 │   ├── BITACORA_QA.md
 │   └── QA_SESION_02.md
@@ -169,7 +172,8 @@ gymapp/
 │   │   ├── 0009-estandar-mobile.md
 │   │   ├── 0010-capa2-revision-humana-obligatoria.md
 │   │   ├── 0011-reloj-inyectado-zona-del-negocio.md
-│   │   └── 0012-espacios-y-choques-de-clases.md
+│   │   ├── 0012-espacios-y-choques-de-clases.md
+│   │   └── 0013-flyway-dueno-del-esquema.md
 │   ├── notes/
 │   │   ├── BITACORA_QA.md
 │   │   └── QA_SESION_02.md

@@ -1,7 +1,7 @@
 ---
 id: 0021
 titulo: Esquema de la base versionado con Flyway y backup diario cifrado
-estado: propuesta        # draft | propuesta | aprobada | implementada | archivada
+estado: aprobada         # draft | propuesta | aprobada | implementada | archivada
 autor_humano: Agustín
 fecha: 07/12/2026
 adrs_relacionados: [ADR-0005]
@@ -12,6 +12,9 @@ adrs_relacionados: [ADR-0005]
 Que los cambios de esquema que vienen, empezando por agregar `gym_id` a todas las tablas para multi-gimnasio, se puedan aplicar sobre una base con datos reales sin adivinar qué va a hacer Hibernate. Y que, si algo sale mal, haya una copia de ayer desde la cual restaurar.
 
 ## Restricciones
+
+Aprobada por el humano el 07/12/2026, junto con sumar `scripts/db/test-*.sh` al `test_glob` de `harness.config.yml`.
+
 
 - Hoy el esquema lo maneja Hibernate (`ddl-auto=update`). La base de la demo ya existe y no se puede recrear de cero sin perder la demo.
 - La base de producción hoy es MySQL compatible. Según el comentario de `docker-compose.yml` es TiDB Cloud, **sin verificar**: ver Notas de handoff. Lo que se elija tiene que andar con MySQL 8 y con TiDB.
@@ -51,20 +54,21 @@ Que los cambios de esquema que vienen, empezando por agregar `gym_id` a todas la
 
 | ID | Criterio | Test |
 |:---|:---|:---|
-| AC-0021-01 | El contexto de tests levanta con Flyway activo y `ddl-auto=validate` sobre H2 vacía: las migraciones crean todo lo que piden las entidades. |  |
-| AC-0021-02 | Si se agrega a una entidad de prueba una columna que ninguna migración crea, el contexto no levanta y el mensaje nombra la tabla y la columna. |  |
-| AC-0021-03 | Sobre una base con las tablas de `V1` ya creadas y sin `flyway_schema_history`, al arrancar queda una fila de baseline con versión 1, sin errores de "la tabla ya existe". |  |
-| AC-0021-04 | `src/main/resources/application.properties` no tiene `ddl-auto=update` ni `show-sql=true` como valor por defecto. |  |
-| AC-0021-05 | En CI, contra una MySQL 8 de servicio con datos cargados por `V1` y un set chico de filas, `backup.sh` seguido de `restore.sh` sobre una base vacía deja la misma cantidad de filas en cada tabla. |  |
-| AC-0021-06 | El archivo que produce `backup.sh` no se puede leer con `gunzip` ni con `zcat` sin pasar antes por `age -d`: no contiene texto SQL en claro. |  |
-| AC-0021-07 | `restore.sh` contra una base que tiene al menos una tabla, sin `--force`, termina con código distinto de 0 y no modifica la base. |  |
-| AC-0021-08 | Ningún paso del workflow de backup imprime la URL, el usuario ni la contraseña de la base: los secretos solo entran como variables de entorno y ningún comando corre con `set -x`. |  |
+| AC-0021-01 | El contexto de tests levanta con Flyway activo y `ddl-auto=validate` sobre H2 vacía: las migraciones crean todo lo que piden las entidades. | `FlywaySchemaTest` |
+| AC-0021-02 | Si se agrega a una entidad de prueba una columna que ninguna migración crea, el contexto no levanta y el mensaje nombra la tabla y la columna. | `FlywaySchemaTest` |
+| AC-0021-03 | Sobre una base con las tablas de `V1` ya creadas y sin `flyway_schema_history`, al arrancar queda una fila de baseline con versión 1, sin errores de "la tabla ya existe". | `FlywaySchemaTest` |
+| AC-0021-04 | `src/main/resources/application.properties` no tiene `ddl-auto=update` ni `show-sql=true` como valor por defecto. | `FlywaySchemaTest` |
+| AC-0021-05 | En CI, contra una MySQL 8 de servicio con datos cargados por `V1` y un set chico de filas, `backup.sh` seguido de `restore.sh` sobre una base vacía deja la misma cantidad de filas en cada tabla. | `scripts/db/test-backup-restore.sh` (CI) |
+| AC-0021-06 | El archivo que produce `backup.sh` no se puede leer con `gunzip` ni con `zcat` sin pasar antes por `age -d`: no contiene texto SQL en claro. | `scripts/db/test-backup-restore.sh` (CI) |
+| AC-0021-07 | `restore.sh` contra una base que tiene al menos una tabla, sin `--force`, termina con código distinto de 0 y no modifica la base. | `scripts/db/test-backup-restore.sh` (CI) |
+| AC-0021-08 | Ni el workflow de backup ni los scripts de `scripts/db/` imprimen el host, el usuario ni la contraseña de la base: no hay `set -x`, ni `echo`/`printf` de esas variables, ni contraseña en la línea de comandos, y los secretos entran solo por `env:`. | `DbBackupSecretsTest` |
 
 ## Fuera de alcance
 
 - **Un backup externo a GitHub (S3, Drive, etc.):** hace falta cuando haya hosting pago y un gimnasio real. 30 días de artefactos alcanzan para el piloto.
 - **Point-in-time recovery:** es del proveedor de base. Si se contrata, se usa además de esto.
 - **Sacar `GroupClassDaysMigration`:** sigue siendo idempotente y la demo puede necesitarlo. Se reemplaza por una migración `V2` en otra spec, cuando se confirme que todas las bases ya la corrieron.
+- **Correr `test-backup-restore.sh` dentro de `verify.sh`:** necesita una MySQL; queda en el job de CI. En local se corre a mano con una MySQL descartable.
 - **Testcontainers en los tests de Java:** rompería la restricción de correr sin Docker en Sandcastle. La compatibilidad con MySQL real la cubre el job de CI del AC-0021-05.
 - **Agregar `gym_id`:** es la spec de multi-gimnasio; esta deja el terreno listo.
 

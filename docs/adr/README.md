@@ -56,3 +56,4 @@ Qué implica esta decisión hacia adelante.
 | [0009](./0009-estandar-mobile.md) | Estándar mobile: breakpoints, touch targets ≥44px, sin scroll horizontal de página | Activa |
 | [0011](./0011-reloj-inyectado-zona-del-negocio.md) | "Hoy" en el backend sale de un `Clock` inyectado con la zona del negocio, no de la zona de la JVM | Activa |
 | [0012](./0012-espacios-y-choques-de-clases.md) | Espacios como entidad administrable y reglas de choque de clases | Activa |
+| [0013](./0013-flyway-dueno-del-esquema.md) | Flyway es el dueño del esquema; Hibernate solo valida | Activa |
