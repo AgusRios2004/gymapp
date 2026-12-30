@@ -7,8 +7,8 @@
 # una generación nueva.
 modelos:
   opus: "claude-opus-5-5"
-  sonnet: "claude-sonnet-5"
-  haiku: "claude-haiku-4-5-20251001"
+  sonnet: "claude-sonnet-5-5"
+  haiku: "claude-haiku-5-5"
 
 # Modelo por rol. Valores válidos: opus | sonnet | haiku | inherit.
 # Sin versiones pineadas: el kit no debe quedar atado a un modelo puntual.
@@ -50,6 +50,12 @@ agents:
 # de otro proveedor y aceptás que el código salga de la máquina.
 delegacion:
   enabled: true
+
+  # Interruptor de worker.py. Con `false`, se niega a correr (read, write y
+  # login) antes de cargar el .env o tocar la red, y la barrera no lo propone
+  # aunque `lectura` diga worker. Para proyectos cuyo código no puede salir de
+  # la máquina. Solo un sí explícito (true, yes, 1, on) lo deja prendido.
+  worker: true
 
   # Quién hace la lectura masiva a la que redirige la barrera:
   #   lector  subagente haiku. Sin claves, cita ruta:línea exacta, pero gasta

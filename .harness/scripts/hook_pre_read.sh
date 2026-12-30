@@ -99,7 +99,12 @@ print(json.dumps({
 # Quién hace la lectura masiva: el subagente `lector` (haiku, gasta cuota de
 # Claude) o worker.py (otro proveedor, p. ej. Gemini por la suscripción de
 # Antigravity). Lo decide delegacion.lectura; cualquier otro valor es lector.
-if [ "$(cfg delegacion.lectura lector)" = "worker" ]; then
+# Con delegacion.worker apagado, worker.py se niega a correr: no se lo propone.
+case "$(cfg delegacion.worker true | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')" in
+  true|1|yes|on) WORKER_PRENDIDO=1 ;;
+  *) WORKER_PRENDIDO=0 ;;
+esac
+if [ "$WORKER_PRENDIDO" = 1 ] && [ "$(cfg delegacion.lectura lector)" = "worker" ]; then
   VIA_LECTURA="3. Si necesitás entender varios archivos a la vez: delegá en el worker
    con una pregunta concreta. Te devuelve viñetas, no los archivos:
      python3 .harness/scripts/worker.py read --question '...' --paths A B
