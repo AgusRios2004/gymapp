@@ -58,3 +58,4 @@ Qué implica esta decisión hacia adelante.
 | [0012](./0012-espacios-y-choques-de-clases.md) | Espacios como entidad administrable y reglas de choque de clases | Activa |
 | [0013](./0013-flyway-dueno-del-esquema.md) | Flyway es el dueño del esquema; Hibernate solo valida | Activa |
 | [0014](./0014-flyway-reconoce-tidb.md) | Flyway reconoce TiDB con un plugin propio y las migraciones se prueban contra TiDB en CI | Activa |
+| [0015](./0015-backup-consistente-en-tidb.md) | El backup de TiDB se hace con mydumper en un TSO fijo; el de MySQL sigue con mysqldump | Activa |

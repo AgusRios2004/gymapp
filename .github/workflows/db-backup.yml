@@ -4,7 +4,7 @@
 #
 # Secretos del repo: PROD_DB_HOST PROD_DB_PORT PROD_DB_NAME PROD_DB_USER PROD_DB_PASSWORD
 #                    BACKUP_AGE_RECIPIENT (clave PÚBLICA age; la privada nunca va a GitHub)
-# Runbook: docs/RUNBOOK_BACKUPS.md
+# Runbook: docs/RUNBOOK_BACKUPS.md · Motor: MySQL 8 (mysqldump) o TiDB (mydumper), ver ADR-0015
 
 name: db-backup
 
@@ -27,8 +27,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Instalar age y el cliente de MySQL
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq age mysql-client
+      # mydumper: backup.sh lo usa si la base es TiDB (la demo), para un volcado consistente (ADR-0015).
+      - name: Instalar age, el cliente de MySQL y mydumper
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq age mysql-client mydumper
 
       - name: Backup cifrado
         env:

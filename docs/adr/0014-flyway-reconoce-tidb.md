@@ -1,7 +1,7 @@
 # 0014 — Flyway reconoce TiDB con un plugin propio, y las migraciones se prueban contra TiDB en CI
 
 **Fecha:** 30/12/2026
-**Estado:** Activa (complementa la [0013](./0013-flyway-dueno-del-esquema.md), no la reemplaza)
+**Estado:** Activa (complementa la [0013](./0013-flyway-dueno-del-esquema.md), no la reemplaza) · El problema de `backup.sh` con TiDB se resolvió en la [0015](./0015-backup-consistente-en-tidb.md)
 
 ## Contexto
 

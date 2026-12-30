@@ -1,4 +1,5 @@
-# Spec 0021 (AC-0021-05, 06, 07): prueba backup.sh y restore.sh contra una MySQL 8 real.
+# Spec 0021 (AC-0021-05, 06, 07, 09) / ADR-0015: prueba backup.sh y restore.sh contra MySQL 8 y contra TiDB
+# (la base de la demo), comparando columnas y filas de cada tabla restaurada con las originales.
 # No es parte de verify.sh: la compuerta local corre sin Docker (ADR-0005).
 
 name: db-backup-restore-test
@@ -16,26 +17,54 @@ permissions:
 
 jobs:
   backup-restore:
+    name: backup-restore (${{ matrix.motor }})
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # MySQL con TLS: la imagen genera certificados, y un usuario nuevo con caching_sha2_password no
+          # puede autenticarse la primera vez sin TLS. Así además se prueba el camino con TLS de los scripts.
+          - motor: mysql
+            imagen: mysql:8.0
+            puerto_interno: 3306
+            ssl: REQUIRED
+          # Misma línea que la demo (TiDB Cloud). Ver ADR-0014 y ADR-0015.
+          - motor: tidb
+            imagen: pingcap/tidb:v8.5.1
+            puerto_interno: 4000
+            ssl: DISABLED
     services:
-      mysql:
-        image: mysql:8.0
+      db:
+        image: ${{ matrix.imagen }}
         env:
           MYSQL_ROOT_PASSWORD: solo-ci
-        ports: ["3306:3306"]
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 -psolo-ci"
-          --health-interval=5s --health-timeout=5s --health-retries=20
+        ports: ["3306:${{ matrix.puerto_interno }}"]
     steps:
       - uses: actions/checkout@v4
 
-      - name: Instalar age
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq age
+      - name: Instalar age, el cliente de MySQL y mydumper
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq age mysql-client mydumper
 
-      - name: "AC-0021-05/06/07: backup cifrado, restore idéntico y restore que se niega"
+      - name: Esperar a la base y crear el usuario de prueba
+        env:
+          MOTOR: ${{ matrix.motor }}
+        run: |
+          # MySQL arranca con root/solo-ci; TiDB con root sin contraseña, y los scripts exigen una.
+          if [ "$MOTOR" = "mysql" ]; then export MYSQL_PWD=solo-ci; fi
+          for _ in $(seq 1 60); do
+            mysql -h 127.0.0.1 -P 3306 -u root -e "SELECT VERSION()" && break
+            sleep 2
+          done
+          mysql -h 127.0.0.1 -P 3306 -u root -e "CREATE USER IF NOT EXISTS 'ci'@'%' IDENTIFIED BY 'solo-ci';
+            GRANT ALL PRIVILEGES ON *.* TO 'ci'@'%';"
+
+      - name: "AC-0021-05/06/07/09: backup cifrado, restore idéntico, restore que se niega y foto de un instante"
         env:
           TEST_DB_HOST: 127.0.0.1
           TEST_DB_PORT: "3306"
-          TEST_DB_USER: root
+          TEST_DB_USER: ci
           TEST_DB_PASSWORD: solo-ci
+          TEST_DB_SSL_MODE: ${{ matrix.ssl }}
         run: bash scripts/db/test-backup-restore.sh
