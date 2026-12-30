@@ -46,12 +46,14 @@ Una vez por mes: bajar el último artefacto y restaurarlo en una base descartabl
 
 ## Deploy con migraciones nuevas
 
-1. Correr **db-backup** a mano.
+1. Correr **db-backup** a mano. ⚠️ Hoy falla contra TiDB (ver "Cosas a vigilar"): hasta que se arregle, el respaldo previo se hace a mano con `mysqldump --skip-lock-tables` (sin `--single-transaction`), en un momento sin uso de la demo, porque así no es una foto consistente.
 2. Deployar. Flyway aplica las migraciones pendientes al arrancar.
 3. Si una migración falla a mitad (en MySQL el DDL no es transaccional), el backend no arranca y queda una fila con `success = 0` en `flyway_schema_history`. Hay que deshacer a mano lo que la migración llegó a hacer, borrar esa fila y redeployar con la migración corregida. Si no se puede deshacer limpio, restaurar el backup del paso 1.
 
 ## ⚠️ Cosas a vigilar
 
 - **GitHub desactiva los workflows programados de un repo público después de 60 días sin actividad.** Si el repo pasa dos meses sin commits, entrar a Actions y reactivar **db-backup**.
-- La base de la demo es (según `docker-compose.yml`) TiDB Cloud, que exige TLS: `backup.sh` usa `ssl-mode=REQUIRED` por defecto. Para una MySQL local sin TLS: `DB_SSL_MODE=DISABLED`.
+- La base de la demo es TiDB Cloud (confirmado el 30/12/2026, ver [ADR-0014](./adr/0014-flyway-reconoce-tidb.md)), que exige TLS: `backup.sh` usa `ssl-mode=REQUIRED` por defecto. Para una MySQL local sin TLS: `DB_SSL_MODE=DISABLED`.
+- **`backup.sh` no anda contra TiDB.** `mysqldump --single-transaction` manda `UNLOCK TABLES` después de abrir la transacción, TiDB lo toma como fin de la transacción y el dump se corta con `ROLLBACK TO SAVEPOINT sp: SAVEPOINT sp does not exist (1305)`. Reproducido con TiDB 8.5.1 y `mysqldump` 8.0.46 de Ubuntu 24.04 (el workflow instala `mysql-client` de Ubuntu en `ubuntu-latest`, así que es probable que falle igual; contra TiDB Cloud no lo probé). El job de CI `db-backup-restore-test` usa MySQL 8 y no lo ve. Pendiente de arreglo aparte (por ejemplo, Dumpling, o `mysqldump` sin `--single-transaction` con `tidb_snapshot`). `restore.sh` sí anda contra TiDB.
+- Flyway sobre TiDB: el baseline de una base con tablas funciona por el plugin del [ADR-0014](./adr/0014-flyway-reconoce-tidb.md). Si el arranque vuelve a fallar con `Unable to restore connection to its original state`, el error real está más arriba en el log (buscá `marked as broken`).
 - Si Render tiene definida `SPRING_JPA_HIBERNATE_DDL_AUTO=update`, hay que **borrarla**: si no, pisa el `validate` y Hibernate vuelve a tocar el esquema.
