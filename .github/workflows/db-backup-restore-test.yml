@@ -24,13 +24,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # MySQL con TLS: la imagen genera certificados, y un usuario nuevo con caching_sha2_password no
+          # puede autenticarse la primera vez sin TLS. Así además se prueba el camino con TLS de los scripts.
           - motor: mysql
             imagen: mysql:8.0
             puerto_interno: 3306
+            ssl: REQUIRED
           # Misma línea que la demo (TiDB Cloud). Ver ADR-0014 y ADR-0015.
           - motor: tidb
             imagen: pingcap/tidb:v8.5.1
             puerto_interno: 4000
+            ssl: DISABLED
     services:
       db:
         image: ${{ matrix.imagen }}
@@ -62,4 +66,5 @@ jobs:
           TEST_DB_PORT: "3306"
           TEST_DB_USER: ci
           TEST_DB_PASSWORD: solo-ci
+          TEST_DB_SSL_MODE: ${{ matrix.ssl }}
         run: bash scripts/db/test-backup-restore.sh
