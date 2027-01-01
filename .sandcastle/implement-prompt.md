@@ -21,6 +21,12 @@ implementación mínima que los haga pasar.
 
 # CONTEXTO
 
+<reglas-generales>
+
+!`cat .harness/REGLAS.md 2>/dev/null`
+
+</reglas-generales>
+
 <agents-md>
 
 !`cat AGENTS.md 2>/dev/null`

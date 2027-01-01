@@ -1,0 +1,101 @@
+# Copia generada desde commons/harness/defaults.yml. No editar en el proyecto: la
+# compuerta falla. Para una excepción, poné solo esa clave en harness.config.yml.
+#
+# Lo lee harness_config.py: primero mira el proyecto y después este archivo.
+
+# Alias -> modelo concreto, para sandcastle. Único lugar que se toca cuando sale
+# una generación nueva.
+modelos:
+  opus: "claude-opus-5-5"
+  sonnet: "claude-sonnet-5-5"
+  haiku: "claude-haiku-5-5"
+
+# Modelo por rol. Valores válidos: opus | sonnet | haiku | inherit.
+# Sin versiones pineadas: el kit no debe quedar atado a un modelo puntual.
+#
+# En sandcastle (rol spec-driven) cada rol puede usar otro proveedor con
+# `proveedor:modelo` — claude | pi | codex. Sin prefijo es Claude.
+#
+#   test_author: "pi:<id de Gemini que acepte pi --model>"
+#   implementer: "codex:<id de OpenAI>"
+#
+# Entre comillas. El reviewer tiene que ser Claude (su read-only es
+# permissionMode: "plan"): cualquier otro proveedor corta la corrida.
+# Requisitos de imagen y claves: sandcastle-template/roles/spec-driven/README.md
+agents:
+  spec_writer: opus
+  planner: opus
+  test_author: sonnet
+  implementer: sonnet
+  reviewer: opus
+  merger: sonnet
+  curator: haiku
+
+  # Vuelta de corrección del rol spec-driven: los hallazgos de la revisión
+  # vuelven a un fixer (modelo de `implementer`) en vez de al humano.
+  # max_fix_rounds: 0 la apaga, y un hallazgo alta bloquea directo.
+  # fix_severidades: qué entra al fixer. Bloquear el merge lo hace solo `alta`.
+  max_fix_rounds: 2
+  fix_severidades: "alta,media"
+
+# Delegación de I/O: el modelo caro razona, un modelo barato carga las cajas.
+#
+# Es una capa ORTOGONAL a `agents`. No cambia quién piensa: cuando cualquiera
+# de esos roles necesita tragarse un archivo grande, lo lee un subagente y
+# devuelve la respuesta. El planner sigue siendo opus.
+#
+# `enabled` prende la BARRERA (hook_pre_read.sh). La vía por defecto a la que
+# redirige es el subagente `lector` (.claude/agents/lector.md, haiku, sin
+# claves externas). El worker de abajo es opcional: solo si querés un modelo
+# de otro proveedor y aceptás que el código salga de la máquina.
+delegacion:
+  enabled: true
+
+  # Interruptor de worker.py. Con `false`, se niega a correr (read, write y
+  # login) antes de cargar el .env o tocar la red, y la barrera no lo propone
+  # aunque `lectura` diga worker. Para proyectos cuyo código no puede salir de
+  # la máquina. Solo un sí explícito (true, yes, 1, on) lo deja prendido.
+  worker: true
+
+  # Quién hace la lectura masiva a la que redirige la barrera:
+  #   lector  subagente haiku. Sin claves, cita ruta:línea exacta, pero gasta
+  #           cuota de Claude.
+  #   worker  worker.py con `worker_read`. Saca el filtrado de Claude; las
+  #           líneas que cita son aproximadas y el código sale de la máquina.
+  lectura: lector
+
+  # Umbral de bloqueo. Un Read sin offset/limit sobre un archivo con más
+  # líneas que esto se rechaza.
+  #
+  # 350 es el default de Spotify, calibrado contra su latencia de red: por
+  # debajo, el viaje de ida y vuelta cuesta más de lo que ahorra. Si tu repo
+  # no tiene archivos grandes el hook no va a saltar nunca — bajalo a 150
+  # por unos días para medir cuánto volumen tenés de verdad.
+  max_read_lines: 350
+
+  # Worker por operación. Separados a propósito: resumir volumen premia lo
+  # barato, generar código que imite un estilo premia que el modelo sea un
+  # poco mejor. Empezá con el mismo en los dos y subí solo `worker_write`
+  # si el código generado te da retrabajo.
+  #
+  # Acepta gemini-* o claude-* (API HTTP, con clave en el .env) y
+  # agy:<id> (Antigravity en Docker; una vez: worker.py login).
+  # Los ids de agy salen de `agy models`. Ejemplo:
+  #   worker_read:  "agy:gemini-4-argon-low"
+  #   worker_write: "agy:gemini-4-argon-high"
+  # Con agy conviene timeout_seconds: 120 — cada llamada levanta un agente.
+  #
+  # OJO: los ids de modelo caducan. gemini-2.5-flash dejó de aceptar
+  # usuarios nuevos y la API devolvió 404 pidiendo gemini-3.6-flash
+  # (verificado el 10/09/2026, contra la API real). Si ves un 404 acá,
+  # es esto: actualizá el id, no el código.
+  worker_read: "gemini-3.6-flash"
+  worker_write: "gemini-3.6-flash"
+
+  timeout_seconds: 60
+  max_tokens_salida: 4096
+
+  # De qué variable de entorno sale cada clave. Las claves NO van acá:
+  # van en el .env del proyecto, que está gitignoreado.
+  api_key_env_gemini: "GEMINI_API_KEY"
+  api_key_env_anthropic: "ANTHROPIC_API_KEY"

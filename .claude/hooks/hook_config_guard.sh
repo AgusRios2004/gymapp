@@ -1,0 +1,1 @@
+../../.harness/scripts/hook_config_guard.sh

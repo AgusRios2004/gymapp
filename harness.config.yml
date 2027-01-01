@@ -1,6 +1,6 @@
 # harness.config.yml — ÚNICO archivo a editar al instalar el harness en un repo.
 #
-# Todo lo demás del kit (skills, agentes, hooks, CI, spec_coverage) lee de acá
+# Todo lo demás del kit (hooks, CI, spec_coverage, sandcastle) lee de acá
 # y no se toca. Si tenés que editar otra cosa para que ande en tu proyecto,
 # eso es un bug del kit: reportalo en commons/ en vez de parchear el repo.
 #
@@ -48,42 +48,17 @@ spec_coverage:
     - "scripts/db/test-*.sh"
   ac_pattern: "AC-[0-9]{4}-[0-9]{2}"
 
-# Modelo por rol. Valores válidos: opus | sonnet | haiku | inherit.
-# Sin versiones pineadas: el kit no debe quedar atado a un modelo puntual.
-# El mapeo alias -> id concreto vive en .sandcastle/main.mts (MODELOS).
-agents:
-  spec_writer: opus
-  planner: opus
-  test_author: sonnet
-  implementer: sonnet
-  reviewer: opus
-  curator: haiku
-
-# Delegación de I/O: el modelo caro razona, un modelo barato carga las cajas.
-# Ver commons/harness/README.md → "La delegación".
+# Modelos por rol y delegación: los defaults están en .harness/defaults.yml y se
+# cambian en commons, para todos. Acá van SOLO las excepciones de este proyecto.
 delegacion:
-  enabled: true
-
-  # Quién hace la lectura masiva: lector (subagente haiku, cuota de Claude)
-  # o worker (worker.py con worker_read, acá Gemini por Antigravity).
+  # Lectura masiva con Gemini por Antigravity en vez del subagente `lector`,
+  # para no gastar cuota de Claude. A Gemini puede ir código, nunca datos
+  # reales: ni dumps ni backups de la base, ni el .env. Cada llamada levanta
+  # un agente: de ahí el timeout más largo.
   lectura: worker
-
-  # Umbral de bloqueo. Un Read sin offset/limit sobre un archivo con más
-  # líneas que esto se rechaza.
-  max_read_lines: 350
-
-  # Acepta gemini-* o claude-*; el proveedor se infiere del nombre.
-  # Si ves un 404 acá, el id caducó: actualizá el id, no el código.
   worker_read: "agy:gemini-4-argon-low"
   worker_write: "agy:gemini-4-argon-high"
-
   timeout_seconds: 120
-  max_tokens_salida: 4096
-
-  # De qué variable de entorno sale cada clave. Las claves NO van acá:
-  # van en el .env de la raíz, que está gitignoreado.
-  api_key_env_gemini: "GEMINI_API_KEY"
-  api_key_env_anthropic: "ANTHROPIC_API_KEY"
 
 # Variables extra que el agente necesita ver dentro del sandbox de sandcastle.
 # JAVA_HOME no va acá: lo fija .sandcastle/Dockerfile.

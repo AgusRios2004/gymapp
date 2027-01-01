@@ -137,6 +137,15 @@ def opcion(cfg: dict, clave: str, porDefecto):
     return buscar(cfg, "delegacion", clave, default=porDefecto)
 
 
+def worker_prendido(cfg: dict) -> bool:
+    """delegacion.worker. Sin la clave está prendido, como siempre.
+
+    Con la clave, solo un sí explícito lo prende: un valor mal escrito apaga.
+    Es una barrera de privacidad, así que ante la duda no sale nada.
+    """
+    return str(opcion(cfg, "worker", "true")).strip().lower() in ("true", "1", "yes", "on")
+
+
 def proveedor_de(modelo: str) -> str:
     if modelo.startswith("agy:"):
         return "agy"
@@ -535,10 +544,19 @@ def main() -> int:
     sub.add_parser("login", help="loguea agy en su contenedor (una vez)")
 
     args = parser.parse_args()
+    cfg = cargar(args.root, args.config)
+
+    # Antes de cargar el .env y de cualquier red: un proyecto cuyo código no
+    # puede salir de la máquina pone delegacion.worker: false y acá se corta.
+    if not worker_prendido(cfg):
+        raise SystemExit(
+            "✗ worker.py está apagado en este proyecto (delegacion.worker en\n"
+            "  harness.config.yml): su código no se manda a otro proveedor.\n"
+            "  Para leer varios archivos, delegá en el subagente `lector`."
+        )
     if args.op == "login":
         return op_login()
     cargar_env(args.root)
-    cfg = cargar(args.root, args.config)
 
     if str(opcion(cfg, "enabled", "true")).lower() not in ("true", "1", "yes"):
         raise SystemExit(
